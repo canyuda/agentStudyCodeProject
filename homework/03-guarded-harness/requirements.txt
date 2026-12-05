@@ -1,0 +1,5 @@
+# 运行 Guarded Harness 所需（Python >= 3.11）
+smolagents[openai]>=1.26,<2
+pydantic>=2.7
+pyyaml>=6
+python-dotenv>=1.0

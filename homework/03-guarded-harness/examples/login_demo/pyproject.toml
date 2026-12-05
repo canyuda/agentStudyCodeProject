@@ -1,0 +1,9 @@
+[project]
+name = "demo-auth"
+version = "0.1.0"
+description = "示例项目：一个带边界缺陷的登录鉴权模块，供 Guarded Harness 的仓库任务使用"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

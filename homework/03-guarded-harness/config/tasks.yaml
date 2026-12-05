@@ -1,0 +1,54 @@
+# 任务：顶层每个键是一个任务名。完成条件（plan[].when）由程序根据证据判断，模型说了不算。
+# workspace 相对本文件所在目录的上一级（即 03-guarded-harness/）。
+
+# ---------- 代码理解 ----------
+understand_login:
+  title: 梳理登录鉴权模块的调用流程
+  brief: |
+    阅读 src/demo_auth 下的三个模块（password、session、login），说明一次登录从校验密码到签发会话的完整调用流程、
+    每个函数的输入输出，以及 session 模块里有效期判断的边界行为。把结论写成一份简明的说明文档。
+  workspace: examples/login_demo
+  allowed_tools: [list_dir, read_file, search_code]
+  writable_paths: ["artifacts/*"]
+  deliverables: ["artifacts/login-flow.md"]
+  plan:
+    - id: read_password
+      objective: 阅读 password 模块，弄清密码哈希与校验方式
+      when: {evidence: read, paths: ["src/demo_auth/password.py"]}
+    - id: read_session
+      objective: 阅读 session 模块，弄清会话的签发与有效期判断
+      when: {evidence: read, paths: ["src/demo_auth/session.py"]}
+    - id: read_login
+      objective: 阅读 login 模块，弄清登录入口如何串联密码校验与签发会话
+      when: {evidence: read, paths: ["src/demo_auth/login.py"]}
+    - id: document
+      objective: 把调用流程写成说明文档 artifacts/login-flow.md
+      when: {evidence: write, paths: ["artifacts/login-flow.md"], deliverable: true}
+
+# ---------- 测试修复 ----------
+fix_session_expiry:
+  title: 修复会话到期时刻的判断缺陷
+  brief: |
+    tests/test_session.py 里有一个边界用例是失败的：会话在到期那一刻应当已经失效。
+    先运行测试复现失败，定位并修复 src/demo_auth 下的缺陷（不要修改 tests 目录），再运行测试确认全部通过，
+    最后把问题原因、修改内容和验证结果写到 artifacts/fix-report.md。
+  workspace: examples/login_demo
+  allowed_tools: [list_dir, read_file, search_code, write_file, run_test]
+  writable_paths: ["src/*", "artifacts/*"]
+  deliverables: ["artifacts/fix-report.md"]
+  tests:
+    command: python -m pytest -q
+    scope_paths: ["src/*", "tests/*"]   # 测试证据绑定的受测内容：这些文件一变，旧的通过记录即失效
+  plan:
+    - id: reproduce
+      objective: 运行测试，确认当前存在失败的用例
+      when: {evidence: test, passed: false}
+    - id: fix
+      objective: 修复源码缺陷
+      when: {evidence: write, paths: ["src/*"]}
+    - id: verify
+      objective: 在修复后的代码上运行测试并全部通过
+      when: {evidence: test, passed: true, test_current: true}
+    - id: report
+      objective: 写修复报告 artifacts/fix-report.md
+      when: {evidence: write, paths: ["artifacts/fix-report.md"], deliverable: true}

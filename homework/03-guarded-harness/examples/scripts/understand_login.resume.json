@@ -1,0 +1,5 @@
+[
+  {
+    "final": "调用流程说明已写入 artifacts/login-flow.md：authenticate → verify_password → issue_session；is_active 的到期边界判断有缺陷。"
+  }
+]

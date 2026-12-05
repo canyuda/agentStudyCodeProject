@@ -1,0 +1,5 @@
+[
+  {
+    "final": "已修复 session.is_active 的到期判断：到达 expires_at 这一刻起会话失效。测试全部通过，修复报告在 artifacts/fix-report.md。"
+  }
+]

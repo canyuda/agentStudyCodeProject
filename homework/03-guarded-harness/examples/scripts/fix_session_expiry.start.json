@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "run_test",
+    "arguments": {
+      "command": "python -m pytest -q"
+    }
+  },
+  {
+    "tool": "write_file",
+    "arguments": {
+      "path": "src/demo_auth/session.py",
+      "content": "\"\"\"会话签发与有效期判断。\"\"\"\n\nfrom __future__ import annotations\n\nimport secrets\nimport time\nfrom dataclasses import dataclass\n\nSESSION_TTL_S = 30 * 60  # 会话有效期：30 分钟\n\n\n@dataclass(frozen=True)\nclass Session:\n    user_id: str\n    token: str\n    issued_at: float  # 签发时刻（Unix 秒）\n    expires_at: float  # 失效时刻（Unix 秒）\n\n\ndef issue_session(user_id: str, *, now: float | None = None) -> Session:\n    \"\"\"为已通过鉴权的用户签发一个会话。\"\"\"\n    issued_at = time.time() if now is None else now\n    return Session(user_id=user_id, token=secrets.token_urlsafe(32), issued_at=issued_at, expires_at=issued_at + SESSION_TTL_S)\n\n\ndef is_active(session: Session, *, now: float | None = None) -> bool:\n    \"\"\"会话是否仍然有效：到达 expires_at 这一刻起失效。\"\"\"\n    current = time.time() if now is None else now\n    return current < session.expires_at\n"
+    }
+  }
+]

@@ -1,0 +1,34 @@
+# 策略：所有阈值、路径范围、命令白名单都在这里，代码中不写死。
+# 加载后不可变（frozen）；写错键名会在加载时直接报错。
+policy:
+  sandbox:
+    # 读写都拒绝的敏感路径（工作区相对路径）
+    protected_paths: [".env", ".env.*", ".git/*", "*.pem", "*.key"]
+    # 不参与工作区摘要、搜索与目录列举的路径（缓存、版本库等运行噪声）
+    ignored_paths: [".git/*", "__pycache__/*", "*.pyc", ".pytest_cache/*", ".DS_Store"]
+    # 命令白名单：shlex 切分后按前缀匹配；不经过 shell，带 shell 语法的命令直接拒绝
+    commands:
+      - name: pytest
+        argv_prefix: ["python", "-m", "pytest"]
+    command_timeout_s: 120      # 超时后终止整个进程组（SIGTERM → 宽限期 → SIGKILL）
+    kill_grace_s: 1.0
+    max_output_chars: 20000     # 单次命令输出进入上下文的上限
+    # 子进程只能继承这些环境变量；宿主里的 API key、token 等一律不透传
+    env_allowlist: [PATH, HOME, LANG, LC_ALL, TMPDIR]
+
+  risk:
+    # 写文件需要人工审批；execute=auto 表示白名单内的测试命令自动放行（白名单本身就是执行边界）
+    write:
+      mode: required
+      auto_paths: []
+    execute:
+      mode: auto
+
+  # 预算按整个 Run 累计，恢复不清零；用尽后以明确的 StopReason 停止，可人工上调后继续
+  budget:
+    max_steps: 16
+    max_tool_calls: 40
+    max_tokens: 300000
+
+  loop_guard:
+    repeat_threshold: 3        # 相同工具+参数连续出现 3 次：第 3 次执行前拦截
