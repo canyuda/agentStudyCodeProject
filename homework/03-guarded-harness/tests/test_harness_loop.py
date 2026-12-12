@@ -32,9 +32,12 @@ from .support.helpers import (
     DONE,
     FIX,
     GOLDEN_SCRIPT,
+    NOTE,
+    NOTE_CALL,
+    NOTE_PATH,
+    READ,
     REPORT,
     REPORT_CALL,
-    READ,
     REPORT_PATH,
     SPAWN_COMMAND,
     assert_group_is_dead,
@@ -142,7 +145,7 @@ def test_a_task_runs_to_completion_across_an_approval_and_a_fresh_harness(make_h
 
 def test_g2_third_identical_call_in_a_row_is_intercepted_before_execution(inspect_run, handler_calls):
     """G2（P0）：连续三次相同工具和参数 → 第三次执行前拦截，handler 只执行两次。"""
-    harness, model = inspect_run([READ, READ, READ, DONE])
+    harness, model = inspect_run([READ, READ, READ, NOTE_CALL, DONE])
 
     state = harness.start()
 
@@ -331,9 +334,9 @@ def test_pause_request_takes_effect_at_the_next_safe_boundary(workspace, data_di
         run_id,
         monkeypatch,
         data_dir=data_dir,
-        task=inspect_task(workspace, allowed_tools=["read_file", "run_test"]),
+        task=inspect_task(workspace, allowed_tools=["read_file", "write_file", "run_test"]),
         policy=policy,
-        script=[call("run_test", command="python tools/sleepy.py"), READ, DONE],
+        script=[call("run_test", command="python tools/sleepy.py"), READ, NOTE_CALL, DONE],
     )
     seen: dict = {}
 
@@ -352,7 +355,7 @@ def test_pause_request_takes_effect_at_the_next_safe_boundary(workspace, data_di
 
     state = harness.resume(run_id)  # 暂停是可恢复的：从存档接着跑
 
-    assert state.status is RunStatus.COMPLETED and state.step == 3
+    assert state.status is RunStatus.COMPLETED and state.step == 4
     harness.model.assert_consumed()
 
 
@@ -436,7 +439,7 @@ def test_a_run_is_driven_by_only_one_process_at_a_time(inspect_run, data_dir):
             attempts["error"] = exc
         return READ
 
-    harness, _ = inspect_run([intrude, DONE])
+    harness, _ = inspect_run([intrude, NOTE_CALL, DONE])
     state = harness.start()
 
     assert attempts["error"] is None, attempts["error"]
@@ -449,11 +452,12 @@ def test_a_run_is_driven_by_only_one_process_at_a_time(inspect_run, data_dir):
 
 def test_cli_first_ctrl_c_pauses_at_a_safe_boundary_and_the_run_can_resume(tmp_path, workspace):
     policy = install_sleepy(workspace)
-    task = inspect_task(workspace, allowed_tools=["read_file", "run_test"])
+    task = inspect_task(workspace, allowed_tools=["read_file", "write_file", "run_test"])
     policy_path, tasks_path = write_cli_config(tmp_path, policy=policy, task=task)
     data_dir = tmp_path / "cli-data"
     common = ["--data-dir", str(data_dir), "--policy", policy_path, "--tasks", tasks_path]
-    script = write_json_script(tmp_path / "start.json", [tool("run_test", command="python tools/sleepy.py"), tool("read_file", path=APP_PATH), {"final": "done"}])
+    note = tool("write_file", path=NOTE_PATH, content=NOTE)  # 交付物：阅读笔记
+    script = write_json_script(tmp_path / "start.json", [tool("run_test", command="python tools/sleepy.py"), tool("read_file", path=APP_PATH), note, {"final": "done"}])
 
     process = start_cli(*common, "run", task.name, extra_env=offline_env(script))
     try:
@@ -471,7 +475,7 @@ def test_cli_first_ctrl_c_pauses_at_a_safe_boundary_and_the_run_can_resume(tmp_p
     assert (state.status, state.stop_reason, state.step) == (RunStatus.SUSPENDED, StopReason.PAUSED, 1)
     assert "已暂停（可恢复）" in out and "resume <run_id>" in out
 
-    resume_script = write_json_script(tmp_path / "resume.json", [tool("read_file", path=APP_PATH), {"final": "done"}])
+    resume_script = write_json_script(tmp_path / "resume.json", [tool("read_file", path=APP_PATH), note, {"final": "done"}])
     done = run_cli(*common, "resume", run_id, extra_env=offline_env(resume_script))
 
     assert done.returncode == 0, done.stdout + done.stderr
@@ -480,7 +484,7 @@ def test_cli_first_ctrl_c_pauses_at_a_safe_boundary_and_the_run_can_resume(tmp_p
 
 @pytest.mark.parametrize("mode", ["second_ctrl_c", "sigterm"])
 def test_cli_hard_interrupt_kills_the_running_process_group(tmp_path, spawn_workspace, mode):
-    task = inspect_task(spawn_workspace, allowed_tools=["read_file", "run_test"])
+    task = inspect_task(spawn_workspace, allowed_tools=["read_file", "write_file", "run_test"])
     policy_path, tasks_path = write_cli_config(tmp_path, policy=Policy.model_validate(spawn_policy()), task=task)
     data_dir = tmp_path / "cli-data"
     script = write_json_script(tmp_path / "script.json", [tool("run_test", command=SPAWN_COMMAND), {"final": "done"}])

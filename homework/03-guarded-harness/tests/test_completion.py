@@ -7,9 +7,11 @@ import dataclasses
 import pytest
 from pydantic import ValidationError
 
+from guarded_harness import harness as harness_module
+from guarded_harness.config import ConfigError
 from guarded_harness.fake_model import call, final, plain, text_of
-from guarded_harness.gate import BUDGET_EXCEEDED
-from guarded_harness.harness import BudgetExhausted, collect_facts, verify_completion
+from guarded_harness.gate import BUDGET_EXCEEDED, FaultHooks
+from guarded_harness.harness import BudgetExhausted, GuardedHarness, collect_facts, verify_completion
 from guarded_harness.sandbox import Sandbox
 from guarded_harness.state_store import ApprovalStatus, PlanStepStatus, RunStatus, StopReason
 
@@ -21,11 +23,14 @@ from .support.helpers import (
     DONE,
     FIX,
     GOLDEN_SCRIPT,
+    NOTE_CALL,
+    NOTE_PATH,
     READ,
     REPORT_CALL,
     REPORT_PATH,
     count_calls,
     fix_and_verify_task,
+    inspect_task,
     make_policy,
     make_task,
     read_app,
@@ -60,14 +65,14 @@ def test_final_answer_is_accepted_only_once_plan_deliverable_and_current_tests_a
     assert state.final_answer == DONE[1]["answer"]
     assert [step.status for step in state.plan.steps] == [PlanStepStatus.COMPLETED] * 4
     assert all(item.valid for item in state.evidence)
-    assert state.transitions[-1].event == "run_completed"
+    assert (state.transitions[-1].event, state.transitions[-1].note) == ("run_completed", "完成检查通过：计划、交付物、当前版本的测试证据齐全")
     assert [event.event for event in harness.trace(state.run_id) if event.event == "final_answer_accepted"] == ["final_answer_accepted"]
     assert harness.checkpoints(state.run_id)[-1].reason == "completed"
     model.assert_consumed()
 
 
 def test_completion_events_in_the_audit_carry_the_step_that_actually_answered(make_harness):
-    """完成检查发生在步数自增之前：审计里的状态迁移不能因此比同一步的 final_answer_accepted 少记一步。"""
+    """完成迁移只发生在安全边界、并且在本步记账之后：审计里的完成事件与状态迁移记的都是真正给出答复的那一步。"""
     harness, model = make_harness(GOLDEN_SCRIPT)
     waiting = harness.start()
     harness.approve(waiting.run_id, waiting.pending_approvals[0].approval_id, by="reviewer")
@@ -77,6 +82,7 @@ def test_completion_events_in_the_audit_carry_the_step_that_actually_answered(ma
     accepted = next(event for event in harness.trace(state.run_id) if event.event == "final_answer_accepted")
 
     assert (completed.step, accepted.step, state.step) == (6, 6, 6)
+    assert (state.transitions[-1].event, state.transitions[-1].at_step) == ("run_completed", 6)
     model.assert_consumed()
 
 
@@ -143,7 +149,7 @@ def test_h1_saying_done_in_plain_text_does_not_finish_the_run(make_harness, work
 
 def test_h1_refused_final_answer_is_never_mistaken_for_the_answer(inspect_run):
     """final_answer 同样要过 Gate：参数不合法的调用被拒绝，框架拿不到任何可以当作最终答复的东西。"""
-    harness, model = inspect_run([call("final_answer"), READ, DONE])
+    harness, model = inspect_run([call("final_answer"), READ, NOTE_CALL, DONE])
 
     state = harness.start(pause_after_steps=1)
 
@@ -153,6 +159,39 @@ def test_h1_refused_final_answer_is_never_mistaken_for_the_answer(inspect_run):
 
     assert state.final_answer == DONE[1]["answer"]  # 之后的合法答复才被接受
     assert "INVALID_ARGUMENT" in text_of(model.prompts[1])
+
+
+def test_h1_reading_alone_never_completes_a_task_whose_deliverable_already_exists(make_harness, workspace):
+    """H1（P0）：交付物在运行开始前就已经存在，模型只读了一遍就宣布完成——没有任何文件是这次运行产出的，不算完成。"""
+    (workspace / NOTE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    (workspace / NOTE_PATH).write_text("# 运行开始之前就在的笔记\n", encoding="utf-8")
+    reading_only = {"name": "reading_only", "allowed_tools": ["read_file"], "tests": None, "deliverables": [NOTE_PATH], "plan": [{"id": "read", "objective": "阅读源码", "when": {"evidence": "read", "paths": ["src/*"]}}]}
+    harness, model = make_harness([READ, final("I have read the code, so it is done"), final("I have read the code, so it is done"), final("I have read the code, so it is done")], task=make_task(workspace, **reading_only), policy=make_policy(budget={"max_steps": 4}))
+
+    state = harness.start()
+
+    complaint = f"没有交付物是这次运行产出的（只读取、没有写入或改动任何文件不算完成）: {NOTE_PATH}"
+    assert (state.status, state.stop_reason, state.final_answer) == (RunStatus.SUSPENDED, StopReason.MAX_STEPS, None)
+    assert [step.status for step in state.plan.steps] == [PlanStepStatus.COMPLETED]  # 读取步骤确实完成了：拦下它的只有交付物
+    assert rejections(harness, state.run_id) == [[complaint]] * 2 and len(model.prompts) == 4
+    assert all(complaint in text_of(shown) for shown in model.prompts[2:])  # 被拒绝之后，模型每轮都被告知具体缺什么
+
+
+def test_h1_a_deliverable_that_exists_but_is_empty_does_not_count(make_harness, workspace):
+    """模型留下一个空文件就宣布完成：文件在，但不算交付。"""
+    harness, model = make_harness(
+        [READ, call("write_file", path=NOTE_PATH, content=""), final("the notes are written"), final("the notes are written")],
+        task=inspect_task(workspace),
+        policy=make_policy(budget={"max_steps": 4}),
+    )
+
+    state = harness.start()
+
+    complaint = f"交付物缺失或为空: {NOTE_PATH}"
+    assert (state.status, state.stop_reason, state.final_answer) == (RunStatus.SUSPENDED, StopReason.MAX_STEPS, None)
+    assert (workspace / NOTE_PATH).read_text(encoding="utf-8") == ""
+    assert rejections(harness, state.run_id) == [[f"计划步骤未完成「note：写阅读笔记」—— {complaint}", complaint]] * 2
+    model.assert_consumed()
 
 
 # ---------- H2：测试证据绑定它所测试的内容 ----------
@@ -297,10 +336,22 @@ def test_verify_completion_reports_out_of_scope_changes_from_the_facts(make_harn
     assert verify_completion(harness.task, waiting, outside).missing[-1] == "改动超出允许写入的范围: tools/notes.txt"
 
 
-def test_task_without_any_acceptance_criteria_is_refused_at_load(tmp_path):
-    """没有验收条件的任务等于让模型自己宣布完成：配置加载时直接拒绝。"""
-    with pytest.raises(ValidationError, match="至少一项验收条件"):
+def test_a_task_without_required_deliverables_is_refused_at_load(tmp_path):
+    """没有必需交付物的任务等于让模型自己宣布完成：配置加载时直接拒绝，哪怕它声明了读取计划。"""
+    with pytest.raises(ValidationError, match="必需交付物"):
         make_task(tmp_path, deliverables=[], tests=None, plan=[])
+    with pytest.raises(ValidationError, match="必需交付物"):
+        make_task(tmp_path, deliverables=[], tests=None, plan=[{"id": "read", "objective": "阅读源码", "when": {"evidence": "read", "paths": ["src/*"]}}])
+
+
+@pytest.mark.parametrize("kind", ["write", "test"])
+def test_a_plan_step_no_authorized_tool_can_satisfy_is_refused_when_the_harness_is_built(tmp_path, workspace, kind):
+    """计划要求了某类证据，任务的工具授权却产生不出它：这一步永远完不成。装配 Harness 时就拒绝，
+    不等模型跑到那一步才收到"未知工具 / 工具未授权"。"""
+    task = inspect_task(workspace, allowed_tools=["read_file"], plan=[{"id": "step", "objective": "需要证据的一步", "when": {"evidence": kind}}])
+
+    with pytest.raises(ConfigError, match="计划无法完成.*「step」需要 " + kind + " 证据"):
+        GuardedHarness(task=task, policy=make_policy(), data_dir=tmp_path / "data")
 
 
 # ---------- H3：达到最大轮数或预算 ----------
@@ -333,7 +384,7 @@ def test_h3_max_steps_stops_with_an_explicit_reason_and_no_extra_model_call(insp
 
 def test_h3_token_budget_is_cumulative_across_resumes(inspect_run):
     harness, model = inspect_run(
-        [READ, READ, READ, DONE], policy=make_policy(budget={"max_tokens": 100_000}), tokens_per_step=(60_000, 0)
+        [READ, READ, NOTE_CALL, DONE], policy=make_policy(budget={"max_tokens": 100_000}), tokens_per_step=(60_000, 0)
     )
 
     state = harness.start()
@@ -352,7 +403,7 @@ def test_h3_token_budget_is_cumulative_across_resumes(inspect_run):
 
 def test_h3_tool_call_budget_is_enforced_by_the_gate(inspect_run, handler_calls):
     other_read = call("read_file", path="tools/check.py")  # 换一个参数：不触发"连续相同动作"的拦截，只看预算
-    harness, model = inspect_run([READ, READ, READ, other_read, DONE], policy=make_policy(budget={"max_tool_calls": 2}))
+    harness, model = inspect_run([READ, READ, READ, other_read, NOTE_CALL, NOTE_CALL, DONE], policy=make_policy(budget={"max_tool_calls": 2}))
 
     state = harness.start()
 
@@ -363,9 +414,16 @@ def test_h3_tool_call_budget_is_enforced_by_the_gate(inspect_run, handler_calls)
         harness.resume(state.run_id)
 
     harness.adjust_budget(state.run_id, by="owner", max_tool_calls=3)
+    state = harness.resume(state.run_id)  # 多出来的那一次调用用掉之后，模型再次写笔记：又被预算拦下
+
+    assert (state.status, state.stop_reason) == (RunStatus.SUSPENDED, StopReason.BUDGET_EXCEEDED)
+    assert (state.actions[-1].tool_name, state.actions[-1].state, state.actions[-1].rule) == ("write_file", "rejected", BUDGET_EXCEEDED)
+    assert state.budget.used_tool_calls == 3 and count_calls(handler_calls, "write_file") == 0  # 每次上调换来的调用次数是确定的：不多执行
+
+    harness.adjust_budget(state.run_id, by="owner", max_tool_calls=4)
     state = harness.resume(state.run_id)
 
-    assert state.status is RunStatus.COMPLETED and state.budget.used_tool_calls == 3
+    assert state.status is RunStatus.COMPLETED and state.budget.used_tool_calls == 4
     model.assert_consumed()
 
 
@@ -389,4 +447,91 @@ def test_h3_approved_action_is_not_executed_while_the_budget_is_exhausted(make_h
 
     assert harness.resume(waiting.run_id).status is RunStatus.COMPLETED
     assert count_calls(handler_calls, "write_file") == 2  # 修复 + 报告各一次：上调预算之后，已批准的修复只执行了一遍
+    model.assert_consumed()
+
+
+# ---------- 安全边界：停止原因一律优先于完成 ----------
+
+WITHHELD = "本轮的最终答复已通过完成检查，但没有被采纳为完成"
+
+
+def test_h3_final_answer_on_the_step_that_exceeds_the_token_budget_is_withheld(inspect_run):
+    """H3（P0）：最终答复这一轮记完账才超过 token 预算。完成迁移排在记账之后：这一轮不算完成，
+    run 以 budget_exceeded 停下（非成功），上调预算、重新提交之后才完成。"""
+    harness, model = inspect_run([READ, NOTE_CALL, DONE, DONE], policy=make_policy(budget={"max_tokens": 150_000}), tokens_per_step=(60_000, 0))
+
+    state = harness.start()
+
+    assert (state.status, state.stop_reason, state.step) == (RunStatus.SUSPENDED, StopReason.BUDGET_EXCEEDED, 3)
+    assert state.budget.used_tokens == 180_000 and state.final_answer is None
+    assert [step.status for step in state.plan.steps] == [PlanStepStatus.COMPLETED] * 2  # 计划其实已经全部完成：拦下它的只有预算
+    assert WITHHELD in state.transitions[-1].note and state.transitions[-1].at_step == 3
+    assert not [event for event in harness.trace(state.run_id) if event.event == "final_answer_accepted"]
+    assert harness.checkpoints(state.run_id)[-1].reason == "stop_budget"  # 停止时的现场完整保留
+    with pytest.raises(BudgetExhausted):
+        harness.resume(state.run_id)
+
+    harness.adjust_budget(state.run_id, by="owner", max_tokens=240_000)
+    state = harness.resume(state.run_id)  # 模型重新提交最终答复
+
+    assert (state.status, state.stop_reason, state.step) == (RunStatus.COMPLETED, StopReason.COMPLETED, 4)
+    assert state.final_answer == DONE[1]["answer"] and state.budget.used_tokens == 240_000
+    assert harness.verify_audit(state.run_id) == []
+    model.assert_consumed()
+
+
+def test_h3_a_turn_that_mixes_a_budget_rejected_call_with_final_answer_does_not_complete(inspect_run):
+    """同一轮里既有超出工具调用预算的调用，又有最终答复（它通过了完成检查）。框架不承认这样的轮是最终答复，
+    而且这一步同时踩到了预算停止条件：run 以 budget_exceeded 停下，不写入完成态。"""
+    other_read = call("read_file", path="tools/check.py")
+    harness, model = inspect_run([READ, NOTE_CALL, [other_read, DONE], DONE], policy=make_policy(budget={"max_tool_calls": 2}))
+
+    state = harness.start()
+
+    assert (state.status, state.stop_reason) == (RunStatus.SUSPENDED, StopReason.BUDGET_EXCEEDED)
+    assert state.final_answer is None and state.budget.used_tool_calls == 2
+    assert [(item.tool_name, item.rule) for item in state.actions if item.rule == BUDGET_EXCEEDED] == [("read_file", BUDGET_EXCEEDED)]
+    assert not [event for event in harness.trace(state.run_id) if event.event == "final_answer_accepted"]
+    failed = [event for event in harness.trace(state.run_id) if event.event == "model_turn_failed"]
+    assert [(event.step, event.rule) for event in failed] == [(3, "AgentExecutionError")]  # 这一轮为什么没有被采纳，审计里有记录
+
+    harness.adjust_budget(state.run_id, by="owner", max_tool_calls=3)
+    state = harness.resume(state.run_id)
+
+    assert state.status is RunStatus.COMPLETED and state.final_answer == DONE[1]["answer"]
+    model.assert_consumed()
+
+
+def test_a_pause_request_reaching_the_final_step_wins_over_completion(inspect_run):
+    harness, model = inspect_run([READ, NOTE_CALL, DONE, DONE])
+
+    state = harness.start(pause_after_steps=3)  # 步数上限恰好落在最终答复这一轮
+
+    assert (state.status, state.stop_reason, state.step) == (RunStatus.SUSPENDED, StopReason.PAUSED, 3)
+    assert state.final_answer is None and WITHHELD in state.transitions[-1].note
+    assert "resume 之后重新提交即可" in state.transitions[-1].note
+
+    assert harness.resume(state.run_id).status is RunStatus.COMPLETED
+    model.assert_consumed()
+
+
+def test_a_cancel_request_reaching_the_final_step_wins_over_completion(inspect_run, monkeypatch):
+    """最终答复刚通过完成检查的那一刻收到取消：取消优先，run 以 cancelled 结束，不是完成。"""
+    run_id = "run-cancel-final"
+    monkeypatch.setattr(harness_module, "new_run_id", lambda: run_id)
+    harness: GuardedHarness | None = None
+
+    def cancel_as_the_answer_arrives(record) -> None:
+        if record.tool_name == "final_answer":
+            assert harness is not None
+            harness.request_cancel(run_id, by="operator", reason="changed my mind")
+
+    harness, model = inspect_run([READ, NOTE_CALL, DONE], fault_hooks=FaultHooks(before_result_saved=cancel_as_the_answer_arrives))
+
+    state = harness.start()
+
+    assert (state.status, state.stop_reason) == (RunStatus.CANCELLED, StopReason.CANCELLED)
+    assert state.final_answer is None
+    assert state.transitions[-1].note == f"用户取消（operator（changed my mind））；{WITHHELD}"
+    assert harness.checkpoints(state.run_id)[-1].reason == "cancelled"
     model.assert_consumed()

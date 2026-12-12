@@ -19,7 +19,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -34,6 +34,16 @@ INTERPRETER_ALIASES = {"python", "python3"}
 FIXED_CHILD_ENV = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
 GROUP_EMPTY_DEADLINE_S = 5.0
 PREVIEW_LIMIT = 2000  # 写进审批单与审计的预览长度上限；命令行 approvals --full 给审批人看的那一份不截断
+MATCH_LINE_CHARS = 200  # 搜索结果里每条匹配最多显示的字符数：更长的行只显示匹配位置附近的一段
+MATCH_CONTEXT_BEFORE = 40  # 长行的这一段里，匹配位置之前保留多少字符
+# 读工具的输出达到统一上限（policy.sandbox.max_output_chars）时给模型的说明
+READ_CAP_NOTE = "…[输出达到上限（{limit} 字符）：下次从 start_line={next} 继续读取]"
+LONG_LINE_NOTE = "…[输出达到上限（{limit} 字符）：第 {line} 行共 {length} 字符，只显示了它的开头；后面的行从 start_line={next} 开始读]"
+LAST_LINE_NOTE = "…[输出达到上限（{limit} 字符）：第 {line} 行共 {length} 字符，只显示了它的开头；它已经是最后一行]"
+LIST_CAP_NOTE = "…[共 {total} 项，输出达到上限，仅显示前 {count} 项]"
+SEARCH_CAP_NOTE = "…[匹配过多，输出达到上限，仅显示前 {count} 条；请缩小范围或换更具体的关键词]"
+ROW_PREFIX_WIDTH = 7  # 带行号的正文里，行号与分隔符占的字符数（"    1| "：5 位行号 + "| "）
+CAP_MARK = "输出达到上限"  # 读工具自己做的截断都带这句说明
 
 
 class SandboxViolation(Exception):
@@ -85,6 +95,28 @@ def read_marker(path: Path) -> str | None:
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
+
+
+def around_match(line: str, index: int) -> str:
+    """匹配所在的那一行：短行原样给出（去掉首尾空白）；长行只给出匹配位置附近的一段，并用省略号标明被省略的部分。"""
+    stripped = line.strip()
+    if len(stripped) <= MATCH_LINE_CHARS:
+        return stripped
+    start = max(0, min(index - MATCH_CONTEXT_BEFORE, len(line) - MATCH_LINE_CHARS))
+    return ("…" if start else "") + line[start : start + MATCH_LINE_CHARS] + ("…" if start + MATCH_LINE_CHARS < len(line) else "")
+
+
+def _listing(path: str, names: list[str], limit: int) -> str:
+    """目录列表的响应文本：表头、（截断说明）、排在前面且放得下的条目，总长不超过统一上限 limit。"""
+    header = f"[{path}] 共 {len(names)} 项"
+
+    def tail(count: int) -> str:  # 没有全部显示时，表头下面跟一句说明
+        return "" if count == len(names) else f"\n{LIST_CAP_NOTE.format(total=len(names), count=count)}"
+
+    count, size = 0, len(header)
+    while count < len(names) and size + 1 + len(names[count]) + len(tail(count + 1)) <= limit:
+        count, size = count + 1, size + 1 + len(names[count])
+    return "\n".join([header + tail(count), *names[:count]])
 
 
 @dataclass(frozen=True)
@@ -241,6 +273,7 @@ class Sandbox:
     # ---------- 读 ----------
 
     def read_lines(self, path: str, *, start_line: int = 1, max_lines: int = 200) -> tuple[str, ReadOutcome]:
+        """按行读取。行数受 start_line / max_lines 约束，整条响应的长度受统一输出上限约束（见 _render_lines）。"""
         real = self.resolve_path(path, write=False)
         rel = real.relative_to(self.root).as_posix()
         if real.is_dir():
@@ -252,13 +285,53 @@ class Sandbox:
             raise SandboxViolation("BINARY_FILE", f"{path!r} 是二进制文件，无法按文本读取", real_path=rel)
         lines = data.decode("utf-8", errors="replace").splitlines()
         start = max(start_line, 1)
-        selected = lines[start - 1 : start - 1 + max_lines]
-        end = start + len(selected) - 1 if selected else start
-        body = "\n".join(f"{number:>5}| {line}" for number, line in enumerate(selected, start=start))
-        header = f"[{rel} | 共 {len(lines)} 行，显示第 {start}-{end} 行]"
-        return f"{header}\n{body}", ReadOutcome(path=rel, start_line=start, end_line=end, total_lines=len(lines))
+        window = list(enumerate(lines[start - 1 : start - 1 + max_lines], start=start))
+        text, shown_until = self._render_lines(rel, total=len(lines), start=start, window=window)
+        return text, ReadOutcome(path=rel, start_line=start, end_line=shown_until, total_lines=len(lines))
 
-    def list_dir(self, path: str = ".") -> tuple[str, list[str]]:
+    def _render_lines(self, rel: str, *, total: int, start: int, window: list[tuple[int, str]]) -> tuple[str, int]:
+        """把要显示的那一段行渲染成带行号的文本。返回 (文本, 实际显示到的行号；一行都没显示时等于 start)。
+
+        表头、正文、说明加起来不超过统一输出上限（policy.sandbox.max_output_chars）：
+        - 装不下的行完整地留给下一次读取，末尾说明从哪一行接着读；
+        - 窗口的第一行就整行放不下（超长行，或者放得下整行却放不下说明）：只显示它的开头，并说明这一行有多长。
+          不这样做的话，模型按提示从同一行重读会得到一模一样的结果。
+        上限小到连表头带说明都放不下时，已经截不出有意义的内容，由 Gate 的统一边界兜底。
+        """
+        if not window:
+            return f"[{rel} | 共 {total} 行，没有第 {start} 行：文件已经读完]", start
+        limit = self.policy.max_output_chars
+
+        def header(shown_until: int) -> str:
+            return f"[{rel} | 共 {total} 行，显示第 {start}-{shown_until} 行]"
+
+        size = len(header(window[-1][0])) + 1  # 表头先按最宽的情况（行号最大时）占位，另加它后面的换行符
+        rows: list[str] = []
+        shown_until = start
+        cut: tuple[int, str] | None = None  # 第一行放不下的内容行
+        for index, (number, line) in enumerate(window):
+            row = f"{number:>5}| {line}"
+            # 接收这一行的前提：它后面如果还要跟一句"到此为止，从下一行接着读"，那句话也放得下
+            tail = 0 if index == len(window) - 1 else 1 + len(READ_CAP_NOTE.format(limit=limit, next=number + 1))
+            if size + len(row) + tail > limit:
+                cut = (number, line)
+                break
+            rows.append(row)
+            shown_until, size = number, size + len(row) + 1
+        if cut is None:
+            return "\n".join([header(shown_until), *rows]), shown_until
+        number, line = cut
+        if rows:  # 前面的行已经占了一部分：这一行完整地留给下一次读取
+            return "\n".join([header(shown_until), *rows, READ_CAP_NOTE.format(limit=limit, next=number)]), shown_until
+        footer = (LAST_LINE_NOTE if number == total else LONG_LINE_NOTE).format(limit=limit, line=number, length=len(line), next=number + 1)
+        room = limit - size - 1 - len(footer) - ROW_PREFIX_WIDTH  # 扣掉表头、换行、说明和行号之后，这一行还能显示多少字符
+        if room > 0:
+            rows.append(f"{number:>5}| {line[:room]}")
+            shown_until = number
+        return "\n".join([header(shown_until), *rows, footer]), shown_until
+
+    def list_dir(self, path: str = ".") -> str:
+        """列目录。条目过多时只显示排在前面的一部分（按名称排序），并在表头下方标明。"""
         real = self.resolve_path(path, write=False)
         if not real.is_dir():
             raise SandboxViolation("PATH_NOT_DIRECTORY", f"{path!r} 不是目录", real_path=real.relative_to(self.root).as_posix())
@@ -269,13 +342,10 @@ class Sandbox:
             if self.is_ignored(rel) or glob_match(rel, self.policy.protected_paths) is not None:
                 continue
             names.append(entry.name + ("/" if entry.is_dir() else ""))
-        shown = names[:500]
-        more = f"\n…[共 {len(names)} 项，仅显示前 {len(shown)} 项]" if len(shown) < len(names) else ""
-        return f"[{path}] 共 {len(names)} 项{more}", shown
+        return _listing(path, names, self.policy.max_output_chars)
 
-    def search(self, query: str, pattern: str = "*") -> list[str]:
-        """按子串逐行搜索（区分大小写）。只搜可见文件，结果上限 100 条。"""
-        matches: list[str] = []
+    def _iter_matches(self, query: str, pattern: str) -> Iterator[str]:
+        """全部匹配，按 文件:行号: 内容 的形式逐条产出；只搜可见文件。"""
         for real, rel in self._walk_files():
             if not fnmatch.fnmatchcase(rel, pattern) or real.stat().st_size > 1_000_000:
                 continue
@@ -284,10 +354,20 @@ class Sandbox:
             except (UnicodeDecodeError, OSError):
                 continue
             for number, line in enumerate(text.splitlines(), start=1):
-                if query in line:
-                    matches.append(f"{rel}:{number}: {line.strip()[:200]}")
-                    if len(matches) >= 100:
-                        return [*matches, "…[匹配过多，仅显示前 100 条，请缩小范围]"]
+                index = line.find(query)
+                if index >= 0:
+                    yield f"{rel}:{number}: {around_match(line, index)}"
+
+    def search(self, query: str, pattern: str = "*") -> list[str]:
+        """按子串逐行搜索（区分大小写）。全部匹配加起来不超过统一输出上限，匹配过多时截断并标明。"""
+        limit = self.policy.max_output_chars
+        matches: list[str] = []
+        size = 0  # 已收下的匹配的长度之和（每条另计一个换行符）
+        for match in self._iter_matches(query, pattern):
+            if size + len(match) + 1 + len(SEARCH_CAP_NOTE.format(count=len(matches) + 1)) > limit:
+                return [*matches, SEARCH_CAP_NOTE.format(count=len(matches))]  # 再收这一条，之后就连说明都放不下了
+            matches.append(match)
+            size += len(match) + 1
         return matches
 
     # ---------- 写 ----------

@@ -12,7 +12,7 @@ policy:
         argv_prefix: ["python", "-m", "pytest"]
     command_timeout_s: 120      # 超时后终止整个进程组（SIGTERM → 宽限期 → SIGKILL）
     kill_grace_s: 1.0
-    max_output_chars: 20000     # 单次命令输出进入上下文的上限
+    max_output_chars: 20000     # 单个工具响应进入模型上下文的字符上限：所有工具统一适用，超限截断并标明
     # 子进程只能继承这些环境变量；宿主里的 API key、token 等一律不透传
     env_allowlist: [PATH, HOME, LANG, LC_ALL, TMPDIR]
 

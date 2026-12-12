@@ -13,8 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from smolagents import Tool
 
-from .sandbox import Sandbox
+from .config import TaskSpec
+from .sandbox import CommandResult, Sandbox
 from .state_store import RiskClass
+from .utils import clip
 
 
 class _Args(BaseModel):
@@ -85,6 +87,7 @@ class RepoTool(Tool):
     """仓库工具基类。handler 把结构化结果对象放在 last_outcome，由 Gate 在执行后采集为证据。"""
 
     risk: ClassVar[RiskClass]
+    evidence_kind: ClassVar[str | None] = None  # 执行成功后由 Gate 采集的证据类别；None 表示这个工具不产生证据
     args_model: ClassVar[type[BaseModel]]
     path_arg: ClassVar[str | None] = None  # 需要交给 Sandbox 做路径检查的参数名
     command_arg: ClassVar[str | None] = None  # 需要交给 Sandbox 做命令白名单检查的参数名
@@ -94,10 +97,15 @@ class RepoTool(Tool):
         self.sandbox = sandbox
         self.last_outcome: Any = None
 
+    @property
+    def output_limit(self) -> int:
+        """所有工具共用的响应上限：handler 自己的截断以它为准，Gate 在执行后还会再兜一次底。"""
+        return self.sandbox.policy.max_output_chars
+
 
 class ListDirTool(RepoTool):
     name = "list_dir"
-    description = "列出工作区某个目录下的文件和子目录。受保护与被忽略的路径不会显示。"
+    description = "列出工作区某个目录下的文件和子目录。受保护与被忽略的路径不会显示；条目过多时截断并标明。"
     inputs = inputs_from_model(ListDirArgs)
     output_type = "string"
     risk = RiskClass.READ
@@ -105,17 +113,17 @@ class ListDirTool(RepoTool):
     path_arg = "path"
 
     def forward(self, path: str = ".") -> str:
-        header, names = self.sandbox.list_dir(path)
         self.last_outcome = None
-        return "\n".join([header, *names])
+        return self.sandbox.list_dir(path)
 
 
 class ReadFileTool(RepoTool):
     name = "read_file"
-    description = "按行读取工作区内的文本文件，返回带行号的内容。"
+    description = "按行读取工作区内的文本文件，返回带行号的内容。超过单次输出上限时只显示到某一行并标明，用 start_line 接着读。"
     inputs = inputs_from_model(ReadFileArgs)
     output_type = "string"
     risk = RiskClass.READ
+    evidence_kind = "read"
     args_model = ReadFileArgs
     path_arg = "path"
 
@@ -126,7 +134,7 @@ class ReadFileTool(RepoTool):
 
 class SearchCodeTool(RepoTool):
     name = "search_code"
-    description = "在工作区内按子串逐行搜索（区分大小写），返回 文件:行号: 内容。"
+    description = "在工作区内按子串逐行搜索（区分大小写），返回 文件:行号: 内容。匹配过多时截断并标明；过长的行只显示匹配位置附近的一段。"
     inputs = inputs_from_model(SearchCodeArgs)
     output_type = "string"
     risk = RiskClass.READ
@@ -144,6 +152,7 @@ class WriteFileTool(RepoTool):
     inputs = inputs_from_model(WriteFileArgs)
     output_type = "string"
     risk = RiskClass.WRITE
+    evidence_kind = "write"
     args_model = WriteFileArgs
     path_arg = "path"
 
@@ -162,25 +171,42 @@ class RunTestTool(RepoTool):
     inputs = inputs_from_model(RunTestArgs)
     output_type = "string"
     risk = RiskClass.EXECUTE
+    evidence_kind = "test"
     args_model = RunTestArgs
     command_arg = "command"
 
     def forward(self, command: str) -> str:
         result = self.sandbox.run_command(command)
         self.last_outcome = result
-        return json.dumps(
-            {
-                "command": result.command_text,
-                "exit_code": result.exit_code,
-                "timed_out": result.timed_out,
-                "cancelled": result.cancelled,
-                "duration_s": result.duration_s,
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "truncated": result.truncated,
-            },
-            ensure_ascii=False,
-        )
+        return self._render(result)
+
+    def _render(self, result: CommandResult) -> str:
+        """把命令结果渲染成一条不超过统一上限的 JSON 观察值。
+
+        两个输出流在 Sandbox 里已经各自截断过；序列化（转义）之后整条响应仍可能超限，
+        这时逐步收紧每个流的长度再渲染。小的关键字段排在前面，内容字段排在后面。
+        """
+        limit = self.output_limit
+        per_stream = limit
+        while True:
+            out, out_cut = clip(result.stdout, per_stream)
+            err, err_cut = clip(result.stderr, per_stream)
+            text = json.dumps(
+                {
+                    "command": result.command_text,
+                    "exit_code": result.exit_code,
+                    "timed_out": result.timed_out,
+                    "cancelled": result.cancelled,
+                    "duration_s": result.duration_s,
+                    "truncated": result.truncated or out_cut or err_cut,
+                    "stdout": out,
+                    "stderr": err,
+                },
+                ensure_ascii=False,
+            )
+            if len(text) <= limit or per_stream == 0:
+                return text
+            per_stream //= 2
 
 
 TOOL_CLASSES: dict[str, type[RepoTool]] = {
@@ -194,3 +220,12 @@ def build_tools(sandbox: Sandbox, names: list[str]) -> list[RepoTool]:
     if unknown:
         raise ValueError(f"任务声明了不存在的工具: {unknown}")
     return [TOOL_CLASSES[name](sandbox) for name in names]
+
+
+def unsatisfiable_steps(task: TaskSpec) -> list[tuple[str, str]]:
+    """计划里要求了、但任务的工具授权产生不出来的证据：返回 (计划步骤 id, 缺的证据类别)。
+
+    这样的步骤永远完不成（任务也永远完不成），而且只会在运行到那一步时才以"未知工具 / 工具未授权"暴露出来。
+    """
+    producible = {TOOL_CLASSES[name].evidence_kind for name in task.allowed_tools if name in TOOL_CLASSES}
+    return [(step.id, step.when.evidence) for step in task.plan if step.when.evidence is not None and step.when.evidence not in producible]

@@ -16,6 +16,7 @@ SAMPLE = ROOT / "examples" / "login_demo"
 PYTEST = "python -m pytest -q"
 BUGGY_LINE = "current <= session.expires_at"
 FIXED_LINE = "current < session.expires_at"
+FLOW_DOC_PATH = "artifacts/login-flow.md"
 
 
 def tool(name: str, **arguments) -> dict:
@@ -55,41 +56,61 @@ def fix_report_script() -> list[dict]:
     ]
 
 
-def login_flow_script() -> list[dict]:
+def turn(*calls: dict) -> dict:
+    """One model turn that emits several tool calls."""
+    return {"tools": list(calls)}
+
+
+def login_flow_script() -> list[list[dict]]:
+    """Code-understanding task.
+
+    Process 1 reads the three modules, then proposes the document: writing needs approval, so the run stops there.
+    Process 2 submits the final answer once the approved write has been executed.
+    The document content is checked against the real sample code by tests/support/flow_doc.py.
+    """
     flow = "\n".join(
         [
             "# 登录鉴权模块调用流程",
             "",
+            "说明对象：`src/demo_auth/` 下的 `password.py`、`session.py`、`login.py`。",
+            "",
             "## 模块与函数",
             "",
-            "- `password.hash_password(password)`：PBKDF2-SHA256（100000 次迭代、16 字节盐），返回「算法$迭代次数$盐$哈希」；密码少于 8 个字符抛 `PasswordError`。",
-            "- `password.verify_password(password, stored)`：常量时间比较；存储格式不合法时返回 False。",
-            "- `session.issue_session(user_id, now=...)`：签发 `Session`，`expires_at = issued_at + SESSION_TTL_S`（30 分钟）。",
-            "- `session.is_active(session, now=...)`：判断会话是否仍然有效。",
-            "- `login.authenticate(username, password, users=..., now=...)`：登录入口。",
+            "| 函数 | 输入 | 输出 / 异常 |",
+            "| --- | --- | --- |",
+            "| `password.hash_password(password)` | 明文密码 | 「算法$迭代次数$盐$哈希」字符串：PBKDF2-SHA256，100000 次迭代，16 字节盐；密码不是字符串或少于 8 个字符时抛 `PasswordError`（错误信息：密码至少 8 个字符） |",
+            "| `password.verify_password(password, stored)` | 明文密码、存储的哈希字符串 | `bool`：常量时间比较；存储格式不合法或算法名不是 `pbkdf2_sha256` 时返回 `False` |",
+            "| `session.issue_session(user_id, *, now)` | 用户名、签发时刻（缺省取当前时间） | `Session`：`issued_at = now`，`expires_at = issued_at + SESSION_TTL_S`（30 分钟），`token` 是随机串 |",
+            "| `session.is_active(session, *, now)` | 会话、当前时刻（缺省取当前时间） | `bool`：当前时刻是否仍在有效期内 |",
+            "| `login.authenticate(username, password, *, users, now)` | 用户名、明文密码、用户表（缺省为 `DEMO_USERS`）、时刻 | 成功返回签发的 `Session`；失败抛 `LoginError(\"用户名或密码错误\")` |",
             "",
             "## 一次登录的调用流程",
             "",
-            "1. `authenticate` 在用户表里查 `username` 对应的密码哈希。",
-            "2. 用户不存在，或 `verify_password` 返回 False：抛出同一条 `LoginError('用户名或密码错误')`，不区分是哪一项出错。",
+            "调用链：`login.authenticate` → `password.verify_password` → `session.issue_session`。",
+            "",
+            "1. `authenticate` 在用户表 `users`（缺省为模块级的 `DEMO_USERS`）里查 `username` 对应的密码哈希。",
+            "2. 用户不存在，或 `verify_password(password, stored)` 返回 `False`：抛出同一条 `LoginError(\"用户名或密码错误\")`，不区分是哪一项出错。",
             "3. 校验通过：调用 `issue_session(username, now=now)` 签发会话并返回。",
             "",
             "## 有效期判断的边界行为",
             "",
-            "`is_active` 当前实现是 `current <= session.expires_at`：到达 `expires_at` 这一刻会话仍然有效，",
-            "与函数文档「到达 expires_at 这一刻起失效」的约定不一致（边界用例 `test_session_is_invalid_at_the_expiry_instant` 因此失败）。",
+            "`session.is_active` 的函数文档约定「到达 expires_at 这一刻起失效」，当前实现却是 `current <= session.expires_at`：",
+            "到达 `expires_at` 这一刻会话仍然被判定为有效，与约定不一致——`tests/test_session.py` 里的边界用例",
+            "`test_session_is_invalid_at_the_expiry_instant` 因此失败。",
             "",
         ]
     )
     return [
         [
-            tool("list_dir", path="."),
-            tool("read_file", path="src/demo_auth/password.py"),
-            tool("read_file", path="src/demo_auth/session.py"),
-            tool("read_file", path="src/demo_auth/login.py"),
-            tool("write_file", path="artifacts/login-flow.md", content=flow),
+            turn(
+                tool("list_dir", path="."),
+                tool("read_file", path="src/demo_auth/password.py"),
+                tool("read_file", path="src/demo_auth/session.py"),
+                tool("read_file", path="src/demo_auth/login.py"),
+            ),
+            tool("write_file", path=FLOW_DOC_PATH, content=flow),
         ],
-        [{"final": "调用流程说明已写入 artifacts/login-flow.md：authenticate → verify_password → issue_session；is_active 的到期边界判断有缺陷。"}],
+        [{"final": f"调用流程说明已写入 {FLOW_DOC_PATH}：authenticate → verify_password → issue_session；is_active 的到期边界判断有缺陷。"}],
     ]
 
 

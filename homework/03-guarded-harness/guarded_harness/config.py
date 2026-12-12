@@ -51,7 +51,7 @@ class SandboxPolicy(_Model):
     commands: list[CommandRule] = Field(default_factory=list, description="命令白名单")
     command_timeout_s: float = Field(default=60, gt=0, description="命令超时秒数，超时后终止整个进程组")
     kill_grace_s: float = Field(default=1.0, ge=0, description="SIGTERM 之后等多久升级为 SIGKILL")
-    max_output_chars: int = Field(default=20000, gt=0, description="单次命令输出进入上下文的上限")
+    max_output_chars: int = Field(default=20000, gt=0, description="单个工具响应进入模型上下文的字符上限：所有工具统一适用，超限截断并标明")
     env_allowlist: list[str] = Field(
         default_factory=lambda: ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR"],
         description="子进程只能继承这些环境变量，其余（含各种 key）一律不透传",
@@ -128,9 +128,12 @@ class TaskSpec(_Model):
     workspace: str = Field(description="工作区路径：相对项目根目录，或绝对路径")
     allowed_tools: list[str] = Field(min_length=1)
     writable_paths: list[str] = Field(min_length=1, description="允许写入的路径模式（写拒绝优先于它）")
-    deliverables: list[str] = Field(default_factory=list, description="交付物路径，须存在且非空")
+    deliverables: list[str] = Field(
+        default_factory=list,
+        description="必需交付物：完成时每一个都必须存在且非空，且至少有一个是这次运行产出的文件（只凭读取证据不算完成）",
+    )
     tests: TestSpec | None = None
-    plan: list[PlanStepSpec] = Field(default_factory=list)
+    plan: list[PlanStepSpec] = Field(default_factory=list, description="计划步骤：每一步的完成条件由程序按证据判定；全部完成后才算完成")
 
     def resolve_workspace(self, config_dir: Path) -> Path:
         workspace = Path(self.workspace).expanduser()
@@ -139,10 +142,11 @@ class TaskSpec(_Model):
         return workspace.resolve()
 
     @model_validator(mode="after")
-    def _has_acceptance(self) -> "TaskSpec":
-        # 没有任何验收条件的任务，完成检查无从判断：等于让模型自己宣布完成，直接拒绝这种配置
-        if not self.plan and not self.deliverables and self.tests is None:
-            raise ValueError("任务必须声明至少一项验收条件（plan / deliverables / tests）")
+    def _require_deliverables(self) -> "TaskSpec":
+        # 任务级的必需交付约束：没有交付物的任务，完成检查只能靠读取证据——模型读几眼就能宣布完成。
+        # plan 与 tests 是在此之上的附加验收条件，不能代替交付物。
+        if not self.deliverables:
+            raise ValueError("任务必须声明必需交付物（deliverables 至少一项）：只凭读取证据不能宣布完成")
         return self
 
 

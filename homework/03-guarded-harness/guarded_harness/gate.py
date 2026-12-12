@@ -37,7 +37,7 @@ from .state_store import (
     next_id,
 )
 from .tools import FinalAnswerArgs, RepoTool
-from .utils import canonical_json, fingerprint_of, glob_match, sha256_bytes, sha256_text, truncate, utc_now_iso
+from .utils import canonical_json, clip, fingerprint_of, glob_match, sha256_bytes, sha256_text, truncate, utc_now_iso
 
 # ---------- 规则码 ----------
 
@@ -454,13 +454,19 @@ class Gate:
         if decision.action != ALLOW:
             if decision.action == NEEDS_APPROVAL or decision.rule == APPROVAL_ALREADY_PENDING:
                 self.stop_request = self.stop_request or StopReason.WAITING_APPROVAL
-            observation = decision.observation()
+            observation = Refusal(self._bound(decision.observation()))
             self._remember(decision.tool_call_id, observation)
             return observation
         with self._exec_lock:
             output = self._execute(decision, runner)
             self._remember(decision.tool_call_id, str(output))
             return output
+
+    def _bound(self, observation: Any) -> Any:
+        """统一输出上限：回给模型的任何观察值（工具结果、结构化拒绝）都不超过 policy.sandbox.max_output_chars。
+        工具自己应当在这条上限之内做好带说明的截断；这里是所有工具共用的最后一道边界，超限就截断并标明。"""
+        limit = self.policy.sandbox.max_output_chars
+        return clip(observation, limit)[0] if isinstance(observation, str) and len(observation) > limit else observation
 
     def _remember(self, tool_call_id: str, observation: str) -> None:
         with self._lock:
@@ -512,7 +518,8 @@ class Gate:
 
         before = self._scope_digest() if decision.risk is RiskClass.EXECUTE else None
         try:
-            output = runner(decision.arguments)
+            # 模型看到的、记进摘要与哈希的，都是经过统一输出上限之后的那一份
+            output = self._bound(runner(decision.arguments))
             outcome = getattr(self.specs[decision.tool_name].tool, "last_outcome", None)
             if self.fault_hooks.before_result_saved is not None:
                 self.fault_hooks.before_result_saved(record)
@@ -550,7 +557,7 @@ class Gate:
             approval_id=record.approval_id,
             message=record.result_summary,
         )
-        return Refusal(structured("REJECTED", record.tool_call_id, rule, str(violation), actor="sandbox"))
+        return Refusal(self._bound(structured("REJECTED", record.tool_call_id, rule, str(violation), actor="sandbox")))
 
     def _finish_success(
         self,
@@ -665,7 +672,8 @@ class Gate:
             self._audit_decision(decision, 0, approval.step)
             if guard is not None or not decision.allowed:
                 self._persist()
-                return decision.observation()
+                # 这份拒绝结论会作为"系统补记"进入模型的对话记忆，所以同样受统一输出上限约束
+                return Refusal(self._bound(decision.observation()))
             if decision.risk is not RiskClass.CONTROL:
                 self.state.budget.used_tool_calls += 1  # 系统代为执行的真实调用同样计入工具调用预算
             approval.status = ApprovalStatus.EXECUTING  # 先认领并落盘：第二次执行拿不到"已批准"状态

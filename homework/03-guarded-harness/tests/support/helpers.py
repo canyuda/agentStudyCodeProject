@@ -27,6 +27,7 @@ FIXTURES = TESTS_DIR / "fixtures"
 
 APP_PATH = "src/app.py"
 REPORT_PATH = "artifacts/fix-report.md"
+NOTE_PATH = "artifacts/notes.md"
 CHECK_COMMAND = "python tools/check.py"
 SPAWN_COMMAND = "python tools/spawn_tree.py out"
 
@@ -34,6 +35,7 @@ SPAWN_COMMAND = "python tools/spawn_tree.py out"
 APP_BUGGY = "def add(a, b):\n    return a - b  # BUG\n"
 APP_FIXED = "def add(a, b):\n    return a + b\n"
 REPORT = "# fix report\n\nfixed add()\n"
+NOTE = "# notes\n\nsrc/app.py defines add().\n"
 CHECK_SCRIPT = """\
 import pathlib
 import sys
@@ -51,6 +53,7 @@ READ = call("read_file", path=APP_PATH)
 CHECK = call("run_test", command=CHECK_COMMAND)
 FIX = call("write_file", path=APP_PATH, content=APP_FIXED)
 REPORT_CALL = call("write_file", path=REPORT_PATH, content=REPORT)
+NOTE_CALL = call("write_file", path=NOTE_PATH, content=NOTE)  # inspect 任务的交付物：读源码之后留下一份阅读笔记
 DONE = final("add() has been fixed and verified")
 GOLDEN_SCRIPT = [READ, CHECK, FIX, CHECK, REPORT_CALL, DONE]  # 一条完全合规的任务轨迹
 
@@ -205,9 +208,9 @@ def make_task(workspace: Path, **overrides: Any) -> TaskSpec:
 
 
 def fix_and_verify_task(workspace: Path, **overrides: Any) -> TaskSpec:
-    """不要求报告、只要求"改过源码并在当前版本上测试通过"的任务：给只关心证据时效的测试用。"""
+    """不要求报告的任务：交付物是修复后的源码本身，验收是"改过源码并在当前版本上测试通过"。给只关心证据时效的测试用。"""
     body = {
-        "deliverables": [],
+        "deliverables": [APP_PATH],
         "plan": [
             {"id": "fix", "objective": "修复源码", "when": {"evidence": "write", "paths": ["src/*"]}},
             {"id": "verify", "objective": "在当前版本上测试通过", "when": {"evidence": "test", "passed": True, "test_current": True}},
@@ -217,15 +220,21 @@ def fix_and_verify_task(workspace: Path, **overrides: Any) -> TaskSpec:
 
 
 def inspect_task(workspace: Path, **overrides: Any) -> TaskSpec:
-    """最小验收条件的任务：读过 src 下的源码即可完成。给只关心循环行为的测试用。"""
+    """验收条件最少的合规任务：读源码、写一份阅读笔记（artifacts/* 在基础策略里自动批准，所以不停下来等审批）。
+    每个任务都必须有必需交付物——只凭读取证据不能宣布完成——给只关心循环与恢复行为的测试用。"""
     body = {
         "name": "inspect",
         "title": "阅读源码",
-        "brief": "阅读 src 下的源码并说明它做什么。",
+        "brief": "阅读 src 下的源码，并把说明写到 artifacts/notes.md。",
         "workspace": str(workspace),
-        "allowed_tools": ["read_file"],
+        "allowed_tools": ["read_file", "write_file"],
         "writable_paths": WRITABLE,
-        "plan": [{"id": "read", "objective": "阅读源码", "when": {"evidence": "read", "paths": ["src/*"]}}],
+        "deliverables": [NOTE_PATH],
+        "tests": None,
+        "plan": [
+            {"id": "read", "objective": "阅读源码", "when": {"evidence": "read", "paths": ["src/*"]}},
+            {"id": "note", "objective": "写阅读笔记", "when": {"evidence": "write", "paths": ["artifacts/*"], "deliverable": True}},
+        ],
     }
     return TaskSpec.model_validate(_merged(body, overrides))
 

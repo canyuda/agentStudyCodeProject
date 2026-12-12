@@ -1,4 +1,7 @@
-# 任务：顶层每个键是一个任务名。完成条件（plan[].when）由程序根据证据判断，模型说了不算。
+# 任务：顶层每个键是一个任务名。
+# - deliverables 是任务级的必需交付物，至少一项：完成时每一个都必须存在且非空，且至少有一个是这次运行产出的文件。
+# - plan[].when 是附加的验收条件，由程序根据证据判断，模型说了不算。
+# - 计划步骤要求的每一类证据（read / write / test）都必须有对应的已授权工具能产生，否则装配时直接报错。
 # workspace 相对本文件所在目录的上一级（即 03-guarded-harness/）。
 
 # ---------- 代码理解 ----------
@@ -8,7 +11,8 @@ understand_login:
     阅读 src/demo_auth 下的三个模块（password、session、login），说明一次登录从校验密码到签发会话的完整调用流程、
     每个函数的输入输出，以及 session 模块里有效期判断的边界行为。把结论写成一份简明的说明文档。
   workspace: examples/login_demo
-  allowed_tools: [list_dir, read_file, search_code]
+  # write_file 用来产出说明文档：写操作按 policy 的风险策略需要人工审批，且只能写到 writable_paths 之内
+  allowed_tools: [list_dir, read_file, search_code, write_file]
   writable_paths: ["artifacts/*"]
   deliverables: ["artifacts/login-flow.md"]
   plan:

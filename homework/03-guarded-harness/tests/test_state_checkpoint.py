@@ -41,6 +41,7 @@ from .support.helpers import (
     APP_FIXED,
     APP_PATH,
     CHECK_COMMAND,
+    NOTE_CALL,
     REPORT_PATH,
     WRITABLE,
     count_calls,
@@ -419,7 +420,18 @@ def test_c4_workspace_changed_while_paused_stops_for_review(make_harness, worksp
 
 
 def test_c4_workspace_changed_while_waiting_approval_invalidates_the_approval(make_harness, workspace, handler_calls):
-    harness, model = make_harness([FIX, READ, DONE], task=inspect_task(workspace, allowed_tools=["read_file", "write_file"]))
+    """C4（P0）：申请审批之后现场被别人改了。批准这张旧审批单也不会执行（它绑定的现场已经不在）；
+    人工核对并接受现场之后，外部改动被记为署名的写入事实，模型不必再写一次就能完成。"""
+    source_fix = inspect_task(
+        workspace,
+        allowed_tools=["read_file", "write_file"],
+        deliverables=[APP_PATH],
+        plan=[
+            {"id": "read", "objective": "阅读源码", "when": {"evidence": "read", "paths": ["src/*"]}},
+            {"id": "fix", "objective": "修复源码", "when": {"evidence": "write", "paths": ["src/*"], "deliverable": True}},
+        ],
+    )
+    harness, model = make_harness([FIX, READ, DONE], task=source_fix)
     waiting = harness.start()
     approval = waiting.pending_approvals[0]
 
@@ -433,17 +445,20 @@ def test_c4_workspace_changed_while_waiting_approval_invalidates_the_approval(ma
     assert count_calls(handler_calls, "write_file") == 0
     assert model.cursor == 1
 
-    harness.accept_workspace(waiting.run_id, by="owner")
+    harness.accept_workspace(waiting.run_id, by="owner", note="这是我要的修改")
     finished = harness.resume(waiting.run_id)
 
-    assert finished.status is RunStatus.COMPLETED
+    assert (finished.status, finished.final_answer) == (RunStatus.COMPLETED, DONE[1]["answer"])
     assert "审批已失效" in text_of(model.prompts[1])  # 恢复后的第一轮：模型被告知旧审批作废，而不是以为它已经执行
-    assert count_calls(handler_calls, "write_file") == 0
+    assert count_calls(handler_calls, "write_file") == 0  # 模型自己一次都没写：交付物来自被人工接受的现场
+    accepted = next(item for item in finished.evidence if item.action_id == "external")
+    assert (accepted.kind, accepted.path, accepted.valid) == ("write", APP_PATH, True)
+    assert "外部修改，经人工核对后接受（owner）" in accepted.summary
     model.assert_consumed()
 
 
 def test_completed_run_is_terminal(make_harness, workspace):
-    harness, _ = make_harness([READ, DONE], task=inspect_task(workspace))
+    harness, _ = make_harness([READ, NOTE_CALL, DONE], task=inspect_task(workspace))
 
     finished = harness.start()
 

@@ -65,11 +65,14 @@ def truncate(text: str, limit: int) -> str:
 
 
 def clip(text: str, limit: int) -> tuple[str, bool]:
-    """输出边界：超过上限时保留头尾各一半，中间标注省略。返回 (文本, 是否截断)。"""
+    """输出边界：返回的文本总长（含截断说明）不超过 limit。超限时保留头尾各一半，中间标注省略。返回 (文本, 是否截断)。"""
     if len(text) <= limit:
         return text, False
-    head, tail = limit // 2, limit // 2
-    return f"{text[:head]}\n…[输出截断，省略 {len(text) - limit} 字符]…\n{text[-tail:]}", True
+    note = f"\n…[输出截断，原长 {len(text)} 字符]…\n"
+    if len(note) >= limit:
+        return note[:limit], True
+    head = (limit - len(note)) // 2
+    return f"{text[:head]}{note}{text[len(text) - (limit - len(note) - head):]}", True
 
 
 def _fsync_dir(directory: Path) -> None:

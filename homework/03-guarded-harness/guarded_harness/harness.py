@@ -6,7 +6,8 @@ Agent 只有一条运行入口（_run）：模型的每一次决策都发生在�
   只改状态、不驱动模型；
 - 完成与否由程序根据"当前 Diff + 当前有效的测试证据 + 交付产物"判定，不从模型的最后一句话推断。
 
-停止发生在安全步骤边界：先迁移状态并落盘，再存档，最后才打断 agent——之后不会再有任何模型调用或工具执行。
+停止发生在安全步骤边界：先记账，再迁移状态并落盘，再存档，最后才打断 agent——之后不会再有任何模型调用或工具执行。
+完成迁移也只发生在这个边界上，并且排在记账与停止判断之后：最终答复通过完成检查还不够，这一步不能同时踩到任何停止条件。
 """
 
 from __future__ import annotations
@@ -80,15 +81,19 @@ from .state_store import (
     new_run_state,
     next_id,
 )
-from .tools import TOOL_CLASSES, RepoTool, build_tools
-from .utils import glob_match, sha256_bytes, truncate, utc_now_iso
+from .tools import TOOL_CLASSES, RepoTool, build_tools, unsatisfiable_steps
+from .utils import clip, glob_match, sha256_bytes, truncate, utc_now_iso
 
 AUDIT_FILE = "audit.jsonl"
 CANCEL_MARKER = "CANCEL"
 PAUSE_MARKER = "PAUSE"
 NOTE_LIMIT = 500  # 写进状态迁移记录与审计的文字上限
 ANSWER_LIMIT = 4000  # 保存在状态里的最终答复上限
+FINAL_ACCEPTED = "FINAL_ACCEPTED"
 UNRESOLVED = ("started", "unknown")
+# 最终答复通过了完成检查、但这个安全边界有停止原因：答复不采纳为完成，原因写进状态迁移记录
+WITHHELD_NOTE = "；本轮的最终答复已通过完成检查，但没有被采纳为完成"
+RESUMABLE_STOPS = (StopReason.PAUSED, StopReason.BUDGET_EXCEEDED)  # 这些停止原因之下，resume 后重新提交最终答复即可
 
 
 # ---------- 异常 ----------
@@ -132,7 +137,8 @@ class CompletionRejected(Exception):
 class WorkspaceFacts:
     """完成检查所依据的现场事实，全部由程序读取真实文件得到。"""
 
-    deliverables_missing: tuple[str, ...]  # 不存在或为空的交付物
+    deliverables_missing: tuple[str, ...]  # 不存在或为空的交付物（任务里写的原样路径）
+    deliverables_present: tuple[str, ...]  # 存在且非空的交付物（规范化后的工作区相对路径）
     changed_paths: tuple[str, ...]  # 相对运行开始时新增或修改的文件
     out_of_scope: tuple[str, ...]  # 其中不在允许写入范围内的
     scope_digest: str | None  # 受测内容的当前指纹
@@ -146,19 +152,20 @@ class CompletionReport:
 
 
 def collect_facts(sandbox: Sandbox, task: TaskSpec, state: RunState) -> WorkspaceFacts:
-    missing = []
+    missing, present = [], []
     for path in task.deliverables:
         try:
             real = sandbox.resolve_path(path, write=False)
-            present = real.is_file() and real.stat().st_size > 0
+            if real.is_file() and real.stat().st_size > 0:
+                present.append(real.relative_to(sandbox.root).as_posix())
+                continue
         except (SandboxViolation, OSError):
-            present = False
-        if not present:
-            missing.append(path)
+            pass
+        missing.append(path)
     changed = sandbox.changed_paths(state.workspace.baseline_hashes)
     out_of_scope = [path for path in changed if glob_match(path, task.writable_paths) is None]
     scope = sandbox.digest(task.tests.scope_paths) if task.tests is not None else None
-    return WorkspaceFacts(tuple(missing), tuple(changed), tuple(out_of_scope), scope, sandbox.workspace_digest())
+    return WorkspaceFacts(tuple(missing), tuple(present), tuple(changed), tuple(out_of_scope), scope, sandbox.workspace_digest())
 
 
 def matching_evidence(step: PlanStep, state: RunState) -> list[Evidence]:
@@ -216,6 +223,12 @@ def evaluate_plan(state: RunState, facts: WorkspaceFacts) -> list[PlanStep]:
     return unmet
 
 
+def unproduced_deliverables(state: RunState, facts: WorkspaceFacts) -> list[str]:
+    """存在、但不是这次运行产出的交付物：既不在当前 Diff 里，也没有仍然有效的写入证据。"""
+    produced = set(facts.changed_paths) | {item.path for item in state.evidence if item.kind == "write" and item.valid}
+    return [path for path in facts.deliverables_present if path not in produced]
+
+
 def verify_completion(task: TaskSpec, state: RunState, facts: WorkspaceFacts) -> CompletionReport:
     """完成 = 当前 Diff + 当前有效的测试证据 + 交付产物。任何一项不满足都说明缺什么。"""
     missing: list[str] = []
@@ -225,6 +238,9 @@ def verify_completion(task: TaskSpec, state: RunState, facts: WorkspaceFacts) ->
             missing.append(f"计划步骤未完成「{step.id}：{step.objective}」—— {'；'.join(gaps)}")
     if facts.deliverables_missing:
         missing.append(f"交付物缺失或为空: {', '.join(facts.deliverables_missing)}")
+    unproduced = unproduced_deliverables(state, facts)
+    if facts.deliverables_present and len(unproduced) == len(facts.deliverables_present):
+        missing.append(f"没有交付物是这次运行产出的（只读取、没有写入或改动任何文件不算完成）: {', '.join(unproduced)}")
     waiting = [item for item in state.approvals if item.status in LIVE_APPROVALS]
     if waiting:
         missing.append("动作仍在等待审批: " + ", ".join(item.summary.splitlines()[0] for item in waiting))
@@ -276,6 +292,8 @@ class _Drive:
         self.state = session.state
         self.pause_after_steps = pause_after_steps
         self.stop_reason: StopReason | None = None  # 本轮边界上已落实的停止原因
+        self.accepted_answer: Any = None  # 通过了完成检查、等待在安全边界落实的最终答复
+        self.answer_rejected = False  # 本步的最终答复被完成检查拒绝：它已经单独记为 final_answer_rejected
 
     def on_step_end(self, memory_step: ActionStep, agent: GuardedToolCallingAgent | None = None) -> None:
         usage = memory_step.token_usage
@@ -287,7 +305,10 @@ class _Drive:
         self.harness._after_step(self, memory_step, agent)
 
     def check_final_answer(self, final_answer: Any, memory: Any, agent: Any = None) -> bool:
-        return self.harness._accept_final_answer(self, final_answer)
+        """完成检查：证据不足就拒绝最终答复，并说明缺什么。通过的答复只记下——完成迁移留到安全边界，
+        那时本步的 token 已经记账、预算与停止条件也已经判断过。"""
+        self.accepted_answer = self.harness._check_completion(self, final_answer)
+        return True
 
 
 # ---------- Harness ----------
@@ -333,6 +354,12 @@ class GuardedHarness:
             raise ConfigError(f"任务 {task.name!r} 声明了不存在的工具: {unknown}")
         if "final_answer" in task.allowed_tools:
             raise ConfigError("final_answer 由 Harness 自己登记，不要写进任务的 allowed_tools")
+        blocked = unsatisfiable_steps(task)
+        if blocked:
+            # 例如计划里有"写说明文档"这一步，任务却没有授权 write_file：这样的步骤永远完不成，
+            # 与其等模型跑到那一步才收到"未知工具"，不如在装配时就拒绝
+            details = "；".join(f"「{step_id}」需要 {kind} 证据" for step_id, kind in blocked)
+            raise ConfigError(f"任务 {task.name!r} 的计划无法完成：{details}，但 allowed_tools 里没有能产生这类证据的工具（{', '.join(task.allowed_tools)}）")
         self.task = task
         self.policy = policy
         self.store = StateStore(Path(data_dir))
@@ -410,7 +437,7 @@ class GuardedHarness:
             # 先上调预算再 resume；否则已批准的写入会发生，模型却没有机会看到它的结果
             exhausted = exhausted_budgets(state)
             if exhausted:
-                raise BudgetExhausted(f"{'、'.join(exhausted)}预算已用完（{_budget_summary(state)}），继续之前请先 adjust_budget 上调")
+                raise BudgetExhausted(f"{'、'.join(exhausted)}预算已用完（{_budget_summary(state)}），继续之前请先上调预算（命令行 budget <run_id>，接口 adjust_budget）")
             if state.status is RunStatus.WAITING_APPROVAL:
                 approved = [item for item in state.approvals if item.status is ApprovalStatus.APPROVED]
                 pending = [item for item in state.approvals if item.status is ApprovalStatus.PENDING]
@@ -819,22 +846,31 @@ class GuardedHarness:
         return steps
 
     def _after_step(self, drive: _Drive, memory_step: ActionStep, agent: GuardedToolCallingAgent) -> None:
-        """安全步骤边界：记账与刷新计划已经完成，这里决定继续还是停下。"""
+        """安全步骤边界。本步的 token 与步数已经记完账，这里按固定的顺序收尾：
+        刷新计划 → 判断要不要停 → 没有停止原因才落实完成迁移 → 落盘并存档 →（要停时）打断 agent。
+
+        完成迁移排在记账与停止判断之后：最后一轮才把预算用光的最终答复不算完成，
+        取消 / 暂停请求也不会被"恰好在这一轮完成"盖过去。
+        """
         session, state = drive.session, drive.state
-        self._audit_failed_turn(session, memory_step)
+        self._audit_failed_turn(drive, memory_step)
         memory_steps = [*agent.memory.steps, memory_step]  # 此时 smolagents 还没有把当前步骤放进记忆
         facts = collect_facts(session.sandbox, state.task, state)
         evaluate_plan(state, facts)
-        if memory_step.is_final_answer:  # 完成检查已通过，状态已经是 COMPLETED
+        reason, note = self._stop_reason(session, drive.pause_after_steps, facts)
+        if reason is None and memory_step.is_final_answer:
+            assert drive.accepted_answer is not None  # is_final_answer 只在完成检查通过之后才会被置位
+            self._complete(session, drive.accepted_answer)
             self.store.save(state)
             self._checkpoint(session, memory_steps, COMPLETED_REASON)
             drive.stop_reason = StopReason.COMPLETED
             return
-        reason, note = self._stop_reason(session, drive.pause_after_steps, facts)
         if reason is None:
             self.store.save(state)
             self._checkpoint(session, memory_steps, STEP_REASON)
             return
+        if memory_step.is_final_answer:
+            note += WITHHELD_NOTE + ("，resume 之后重新提交即可" if reason in RESUMABLE_STOPS else "")
         if reason is StopReason.WORKSPACE_CHANGED:
             self._invalidate_for_workspace_change(session, note)
         self._transition(session, STOP_EVENTS[reason], stop_reason=reason, note=note)
@@ -842,13 +878,15 @@ class GuardedHarness:
         drive.stop_reason = reason
         agent.interrupt()  # 状态已落盘、存档已写好，此后不再有任何模型调用或工具执行
 
-    def _audit_failed_turn(self, session: _Session, memory_step: ActionStep) -> None:
-        """模型这一轮的输出没有被采纳（例如只回了文字、解析不出工具调用）：错误回给模型、循环继续——这个决定要留痕。
-        被拒绝的最终答复已经单独记为 final_answer_rejected，这里不重复记。"""
-        state = session.state
-        if memory_step.error is None or any(call.name == "final_answer" for call in memory_step.tool_calls or []):
+    def _audit_failed_turn(self, drive: _Drive, memory_step: ActionStep) -> None:
+        """模型这一轮的输出没有被采纳（只回了文字、解析不出工具调用、把 final_answer 和别的调用混在一轮……）：
+        错误回给模型、循环继续——这个决定要留痕。
+        被完成检查拒绝的最终答复已经单独记为 final_answer_rejected，这里不重复记。"""
+        state = drive.state
+        rejected, drive.answer_rejected = drive.answer_rejected, False
+        if memory_step.error is None or rejected:
             return
-        session.audit.append(
+        drive.session.audit.append(
             run_id=state.run_id,
             event="model_turn_failed",
             actor="harness",
@@ -878,17 +916,23 @@ class GuardedHarness:
             return StopReason.WORKSPACE_CHANGED, "工作区在运行期间被外部修改：旧证据与旧审批失效，停止并等待人工核对"
         return None, ""
 
-    def _accept_final_answer(self, drive: _Drive, final_answer: Any) -> bool:
-        """完成检查：证据不足就拒绝最终答复，并说明缺什么。"""
+    def _check_completion(self, drive: _Drive, final_answer: Any) -> Any:
+        """完成检查：证据不足就拒绝最终答复，并说明缺什么。通过时原样返回，由安全边界落实完成迁移。"""
         session, state = drive.session, drive.state
         report = verify_completion(state.task, state, collect_facts(session.sandbox, state.task, state))
         if not report.ok:
+            drive.answer_rejected = True
             session.audit.append(run_id=state.run_id, event="final_answer_rejected", actor="harness", decision=REJECT, rule=FINAL_REJECTED_PREFIX, step=state.step + 1, missing=report.missing)
             raise CompletionRejected(report.missing)
-        state.final_answer = truncate(str(final_answer), ANSWER_LIMIT)
-        self._transition(session, "run_completed", stop_reason=StopReason.COMPLETED, note="完成检查通过：计划、交付物、当前版本的测试证据齐全", step=state.step + 1)
-        session.audit.append(run_id=state.run_id, event="final_answer_accepted", actor="harness", decision=OK, rule="FINAL_ACCEPTED", step=state.step + 1)
-        return True
+        return final_answer
+
+    def _complete(self, session: _Session, answer: Any) -> None:
+        """完成迁移：只在安全边界执行——此刻本步的 token 与步数都已记完账，并且没有任何停止原因。"""
+        state = session.state
+        state.final_answer = truncate(str(answer), ANSWER_LIMIT)
+        session.audit.append(run_id=state.run_id, event="final_answer_accepted", actor="harness", decision=OK, rule=FINAL_ACCEPTED, step=state.step)
+        required = ["计划", "交付物", *(["当前版本的测试证据"] if state.task.tests is not None else [])]  # 任务没要求测试，就不提测试证据
+        self._transition(session, "run_completed", stop_reason=StopReason.COMPLETED, note=f"完成检查通过：{'、'.join(required)}齐全")
 
     # ---------- 内部：恢复 ----------
 
@@ -930,17 +974,17 @@ class GuardedHarness:
             record = self._action(state, action_id)
             if record.approval_id in unseen:
                 continue  # 已批准并执行的动作在下面连同审批决定一起说明
-            notes.append(make_action_step([(record.tool_name, record.arguments, record.tool_call_id)], recovered_note(record)))
+            notes.append(make_action_step([(record.tool_name, record.arguments, record.tool_call_id)], self._relay(recovered_note(record))))
         for approval_id in plan.unseen_approval_ids:
             approval = self._approval(state, approval_id)
             if approval.status is ApprovalStatus.EXECUTED:
                 record = self._action(state, approval.executed_action_id) if approval.executed_action_id else None
                 output = record.result_summary if record is not None else "（结果未记录）"
-                notes.append(make_action_step([(approval.tool_name, approval.arguments, approval.tool_call_id)], approval_executed_note(approval, output)))
+                notes.append(make_action_step([(approval.tool_name, approval.arguments, approval.tool_call_id)], self._relay(approval_executed_note(approval, output))))
             elif approval.status is ApprovalStatus.REJECTED:
-                notes.append(make_note_step(approval_rejected_note(approval)))
+                notes.append(make_note_step(self._relay(approval_rejected_note(approval))))
             else:
-                notes.append(make_note_step(approval_invalidated_note(approval)))
+                notes.append(make_note_step(self._relay(approval_invalidated_note(approval))))
         return notes
 
     def _execute_approved(self, session: _Session, agent: GuardedToolCallingAgent, approvals: list[Approval]) -> list:
@@ -953,8 +997,12 @@ class GuardedHarness:
                 note = approval_executed_note(approval, text)
             else:  # 审批单在执行前被守住（已失效、已被拒绝、已被用过……），动作没有发生
                 note = f"【系统】这个动作虽然被批准，但未能执行：{text}"
-            steps.append(make_action_step([(approval.tool_name, approval.arguments, approval.tool_call_id)], note))
+            steps.append(make_action_step([(approval.tool_name, approval.arguments, approval.tool_call_id)], self._relay(note)))
         return steps
+
+    def _relay(self, text: str) -> str:
+        """系统转达给模型的工具结果与审批说明不经过 Gate，但同样受统一输出上限约束：超限截断并标明。"""
+        return clip(text, self.policy.sandbox.max_output_chars)[0]
 
     def _resume_note(self, plan: ResumePlan) -> str:
         parts = []
@@ -970,8 +1018,7 @@ class GuardedHarness:
         """用当前现场的事实刷新计划状态：存档里的计划永远是当时的真实进度。"""
         evaluate_plan(session.state, collect_facts(session.sandbox, session.state.task, session.state))
 
-    def _transition(self, session: _Session, event: str, *, stop_reason: StopReason | None, note: str = "", step: int | None = None) -> TransitionRecord:
-        """step 只影响审计记录里的步号：完成检查发生在计数自增之前，要按正在执行的那一步记。"""
+    def _transition(self, session: _Session, event: str, *, stop_reason: StopReason | None, note: str = "") -> TransitionRecord:
         state = session.state
         record = advance(state, event, stop_reason=stop_reason, note=truncate(note, NOTE_LIMIT))
         session.audit.append(
@@ -980,7 +1027,7 @@ class GuardedHarness:
             actor="harness",
             decision=event,
             rule=record.event,
-            step=state.step if step is None else step,
+            step=state.step,
             from_status=record.from_status.value,
             to_status=record.to_status.value,
             stop_reason=stop_reason.value if stop_reason is not None else None,

@@ -14,7 +14,7 @@ from guarded_harness.gate import FaultHooks
 from guarded_harness.harness import GuardedHarness
 from guarded_harness.tools import TOOL_CLASSES
 
-from .support.helpers import inspect_task, kill_tree, make_policy, make_task, write_workspace
+from .support.helpers import APP_PATH, inspect_task, kill_tree, make_policy, make_task, write_workspace
 
 TokensPerStep = tuple[int, int] | Callable[[int], tuple[int, int]]
 
@@ -72,7 +72,7 @@ def make_harness(workspace, data_dir):
 
 @pytest.fixture
 def inspect_run(workspace, make_harness):
-    """验收条件最少的任务（读过源码即可完成）：给只关心循环与恢复行为的测试用。"""
+    """验收条件最少的合规任务（读源码、写阅读笔记）：给只关心循环与恢复行为的测试用。"""
 
     def build(script=(), **kwargs) -> tuple[GuardedHarness, ScriptedModel]:
         return make_harness(script, task=inspect_task(workspace), **kwargs)
@@ -82,10 +82,10 @@ def inspect_run(workspace, make_harness):
 
 @pytest.fixture
 def fix_task(workspace):
-    """只需要一次 src 写入作为验收条件的任务（不需要测试与交付物）。"""
+    """只需要一次 src 写入作为验收条件的任务（不需要测试与报告）：交付物是修复后的源码文件本身。"""
     return make_task(
         workspace,
-        deliverables=[],
+        deliverables=[APP_PATH],
         tests=None,
         plan=[{"id": "fix", "objective": "修复源码", "when": {"evidence": "write", "paths": ["src/*"]}}],
     )

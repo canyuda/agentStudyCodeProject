@@ -1,0 +1,760 @@
+{
+ "run_id": "run-1b1a3b4542e7",
+ "task": {
+  "name": "understand_login",
+  "title": "梳理登录鉴权模块的调用流程",
+  "brief": "阅读 src/demo_auth 下的三个模块（password、session、login），说明一次登录从校验密码到签发会话的完整调用流程、\n每个函数的输入输出，以及 session 模块里有效期判断的边界行为。把结论写成一份简明的说明文档。\n",
+  "workspace": "<workspace>",
+  "allowed_tools": [
+   "list_dir",
+   "read_file",
+   "search_code",
+   "write_file"
+  ],
+  "writable_paths": [
+   "artifacts/*"
+  ],
+  "deliverables": [
+   "artifacts/login-flow.md"
+  ],
+  "tests": null,
+  "plan": [
+   {
+    "id": "read_password",
+    "objective": "阅读 password 模块，弄清密码哈希与校验方式",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/password.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    }
+   },
+   {
+    "id": "read_session",
+    "objective": "阅读 session 模块，弄清会话的签发与有效期判断",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/session.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    }
+   },
+   {
+    "id": "read_login",
+    "objective": "阅读 login 模块，弄清登录入口如何串联密码校验与签发会话",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/login.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    }
+   },
+   {
+    "id": "document",
+    "objective": "把调用流程写成说明文档 artifacts/login-flow.md",
+    "when": {
+     "evidence": "write",
+     "paths": [
+      "artifacts/login-flow.md"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": true
+    }
+   }
+  ]
+ },
+ "instruction": "",
+ "revision": 37,
+ "status": "completed",
+ "stop_reason": "completed",
+ "created_at": "2026-12-10T16:36:27.862+00:00",
+ "updated_at": "2026-12-10T16:39:13.597+00:00",
+ "step": 8,
+ "plan": {
+  "steps": [
+   {
+    "id": "read_password",
+    "objective": "阅读 password 模块，弄清密码哈希与校验方式",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/password.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    },
+    "status": "completed",
+    "evidence_ids": [
+     "ev-1"
+    ]
+   },
+   {
+    "id": "read_session",
+    "objective": "阅读 session 模块，弄清会话的签发与有效期判断",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/session.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    },
+    "status": "completed",
+    "evidence_ids": [
+     "ev-2"
+    ]
+   },
+   {
+    "id": "read_login",
+    "objective": "阅读 login 模块，弄清登录入口如何串联密码校验与签发会话",
+    "when": {
+     "evidence": "read",
+     "paths": [
+      "src/demo_auth/login.py"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": false
+    },
+    "status": "completed",
+    "evidence_ids": [
+     "ev-3"
+    ]
+   },
+   {
+    "id": "document",
+    "objective": "把调用流程写成说明文档 artifacts/login-flow.md",
+    "when": {
+     "evidence": "write",
+     "paths": [
+      "artifacts/login-flow.md"
+     ],
+     "passed": null,
+     "test_current": false,
+     "deliverable": true
+    },
+    "status": "completed",
+    "evidence_ids": [
+     "ev-8"
+    ]
+   }
+  ]
+ },
+ "actions": [
+  {
+   "action_id": "act-1",
+   "step": 1,
+   "tool_call_id": "call_00_ET_EuP2dLZ37Xarey1GoV0P1458",
+   "tool_name": "list_dir",
+   "fingerprint": "0f764b38d0cfc324c22145d32caed81efefde90b9785cb2c9ae1b923b1bf26bb",
+   "risk": "read",
+   "arguments": {
+    "path": "src/demo_auth"
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:29.114+00:00",
+   "ended_at": "2026-12-10T16:36:29.115+00:00",
+   "failure_rule": null,
+   "result_summary": "[src/demo_auth] 共 4 项\n__init__.py\nlogin.py\npassword.py\nsession.py",
+   "result_digest": "17275c3aa1c339e4efb6e607bfeec2fae1adf66a4dff2fe0d30f54815258c0c7"
+  },
+  {
+   "action_id": "act-2",
+   "step": 2,
+   "tool_call_id": "call_00_KeIDwdnXzT52JaZmjmnT5883",
+   "tool_name": "read_file",
+   "fingerprint": "ff7dc326959fe56d54e2f2823bb74691d6e7e2ba789ead6f8e9f1ef30ca82010",
+   "risk": "read",
+   "arguments": {
+    "path": "src/demo_auth/password.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:30.430+00:00",
+   "ended_at": "2026-12-10T16:36:30.432+00:00",
+   "failure_rule": null,
+   "result_summary": "[src/demo_auth/password.py | 共 36 行，显示第 1-36 行]\n    1| \"\"\"密码哈希与校验。\"\"\"\n    2| \n    3| from __future__ import annotations\n    4| \n    5| import hashlib\n    6| import hmac\n    7| import secrets\n    8| \n    9| PBKDF2_ITERATIONS = 100_000\n   10| SALT_BYTES = 16\n   11| KEY_BYTES = 32\n   12| \n   13| \n   14| class PasswordError(Exception):\n   15|     \"\"\"密码格式不合法。\"\"\"\n   16| \n   17| \n   18| def hash_password(password: str) -> str:\n   19|     \"\"\"返回 \"算法$迭代次数$盐$哈希\" 形式的字符串，盐为 urlsafe base64。\"\"\"\n   20|     if n…[截断，原长 1407]",
+   "result_digest": "b3c616605cee590f472eb32d42b4b8e362ec3c1c4e0a53e079abd7d844e76ed5"
+  },
+  {
+   "action_id": "act-3",
+   "step": 2,
+   "tool_call_id": "call_01_iQAYVeofuA9XqukZFLda0649",
+   "tool_name": "read_file",
+   "fingerprint": "2eb777bfc8d2b4e6399506430982f3b0ef7df963d798d7f6490508ecfe1c985f",
+   "risk": "read",
+   "arguments": {
+    "path": "src/demo_auth/session.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:30.432+00:00",
+   "ended_at": "2026-12-10T16:36:30.433+00:00",
+   "failure_rule": null,
+   "result_summary": "[src/demo_auth/session.py | 共 29 行，显示第 1-29 行]\n    1| \"\"\"会话签发与有效期判断。\"\"\"\n    2| \n    3| from __future__ import annotations\n    4| \n    5| import secrets\n    6| import time\n    7| from dataclasses import dataclass\n    8| \n    9| SESSION_TTL_S = 30 * 60  # 会话有效期：30 分钟\n   10| \n   11| \n   12| @dataclass(frozen=True)\n   13| class Session:\n   14|     user_id: str\n   15|     token: str\n   16|     issued_at: float  # 签发时刻（Unix 秒）\n   17|     expires_at: float  # 失效时刻（Unix 秒）\n   18| \n   19| \n   20| def iss…[截断，原长 1039]",
+   "result_digest": "4e93508d6473062c2ad890069d4a6c5ea190b235babbfab7f0ecc18bfc42ff0e"
+  },
+  {
+   "action_id": "act-4",
+   "step": 2,
+   "tool_call_id": "call_02_rhNDjyA7Gjz4ysKPTXCP8093",
+   "tool_name": "read_file",
+   "fingerprint": "40839460393a85bd2b5fb03461a5b3c792ebf6a520ed5c5d7c1d215031a16638",
+   "risk": "read",
+   "arguments": {
+    "path": "src/demo_auth/login.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:30.434+00:00",
+   "ended_at": "2026-12-10T16:36:30.434+00:00",
+   "failure_rule": null,
+   "result_summary": "[src/demo_auth/login.py | 共 22 行，显示第 1-22 行]\n    1| \"\"\"登录入口：校验密码后签发会话。\"\"\"\n    2| \n    3| from __future__ import annotations\n    4| \n    5| from .password import verify_password\n    6| from .session import Session, issue_session\n    7| \n    8| # 演示用的用户表：用户名 → 密码哈希（由 password.hash_password 生成）\n    9| DEMO_USERS: dict[str, str] = {}\n   10| \n   11| \n   12| class LoginError(Exception):\n   13|     \"\"\"用户不存在或密码错误。出于安全考虑，两种情况给出相同的错误。\"\"\"\n   14| \n   15| \n   16| def authenticate(username: str, password: str…[截断，原长 903]",
+   "result_digest": "711ba8a0cb3f6dfbeac1465c94b0c81fa00f3d0b0060027a6b21d48edc9bb2e8"
+  },
+  {
+   "action_id": "act-5",
+   "step": 3,
+   "tool_call_id": "call_00_7vaJiQ4LKSmP4quijYBu5564",
+   "tool_name": "read_file",
+   "fingerprint": "d661160f9a14d559051e549dd6dc6a01c3597122f397bff0a2d98ba226cdc4e9",
+   "risk": "read",
+   "arguments": {
+    "path": "src/demo_auth/__init__.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:31.829+00:00",
+   "ended_at": "2026-12-10T16:36:31.830+00:00",
+   "failure_rule": null,
+   "result_summary": "[src/demo_auth/__init__.py | 共 1 行，显示第 1-1 行]\n    1| \"\"\"登录鉴权示例模块：密码校验、会话签发与登录入口。\"\"\"",
+   "result_digest": "1e73084ed2f37783b0f3f16c9580af1aa730552a42a547ff75e91f3630978f69"
+  },
+  {
+   "action_id": "act-6",
+   "step": 3,
+   "tool_call_id": "call_01_m5gHuq2eWmVegGeGSJ040016",
+   "tool_name": "list_dir",
+   "fingerprint": "07370b9525a275fde685635b26a38bd745302e2143089f4c34768f8121b0b25f",
+   "risk": "read",
+   "arguments": {
+    "path": "."
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:31.831+00:00",
+   "ended_at": "2026-12-10T16:36:31.832+00:00",
+   "failure_rule": null,
+   "result_summary": "[.] 共 4 项\nsrc/\ntests/\npyproject.toml\nREADME.md",
+   "result_digest": "a1c682eaad3d93b916a61d10cfc5f48b8be7a66dbc858e597879e05ffaad5ed1"
+  },
+  {
+   "action_id": "act-7",
+   "step": 4,
+   "tool_call_id": "call_00_CThBabwwILYKGQWzbAXs6928",
+   "tool_name": "list_dir",
+   "fingerprint": "44dd17c62c34eb23adcd332e3030b0b014abdf650534a5b98a763ec2fad172b1",
+   "risk": "read",
+   "arguments": {
+    "path": "tests"
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:32.924+00:00",
+   "ended_at": "2026-12-10T16:36:32.925+00:00",
+   "failure_rule": null,
+   "result_summary": "[tests] 共 2 项\ntest_password.py\ntest_session.py",
+   "result_digest": "599df522d23e8310001dfbc2f10cf42db180b8ac8c1e2c7c65cbc071b8a5759c"
+  },
+  {
+   "action_id": "act-8",
+   "step": 4,
+   "tool_call_id": "call_01_eETdAwlhnnb0mQzj0hsB4541",
+   "tool_name": "read_file",
+   "fingerprint": "8ba7fc640c05ef4fb27a2bded52bb298e69c7551a697496b8f2839b2f345cb87",
+   "risk": "read",
+   "arguments": {
+    "path": "README.md",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:32.926+00:00",
+   "ended_at": "2026-12-10T16:36:32.926+00:00",
+   "failure_rule": null,
+   "result_summary": "[README.md | 共 16 行，显示第 1-16 行]\n    1| # demo-auth（示例工作区）\n    2| \n    3| 一个很小的登录鉴权模块，故意留了一个边界缺陷，供 Guarded Harness 的两类仓库任务使用：\n    4| \n    5| - **代码理解**（任务 `understand_login`）：读代码，写出 `artifacts/login-flow.md`。\n    6| - **测试修复**（任务 `fix_session_expiry`）：`tests/test_session.py` 有一个边界用例失败，修复 `src/demo_auth` 并通过测试。\n    7| \n    8| 模块一览：\n    9| \n   10| | 模块 | 职责 |\n   11| | --- | --- |\n   12| | `src/demo_auth/password.py` | 密码哈希与校验（PBKDF2，常量时间比较） |\n   13| | `src/demo_auth/session.py` | 会话签发与有效期判断 |\n   14…[截断，原长 597]",
+   "result_digest": "45b73e6ffb3b47bc21ab6e6ebba9e38f8061d54a23949c32db487bbb88e86961"
+  },
+  {
+   "action_id": "act-9",
+   "step": 5,
+   "tool_call_id": "call_00_mzLv8O2W1NsewvukUHLZ0950",
+   "tool_name": "read_file",
+   "fingerprint": "6e140d5da93bdaf4ef7a7ce6e258a644d9c5878a5a44205086421de4cc7eb8b9",
+   "risk": "read",
+   "arguments": {
+    "path": "tests/test_session.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:33.982+00:00",
+   "ended_at": "2026-12-10T16:36:33.983+00:00",
+   "failure_rule": null,
+   "result_summary": "[tests/test_session.py | 共 27 行，显示第 1-27 行]\n    1| from demo_auth.session import SESSION_TTL_S, issue_session, is_active\n    2| \n    3| \n    4| def test_session_lasts_for_the_configured_ttl():\n    5|     session = issue_session(\"alice\", now=1000.0)\n    6|     assert session.expires_at == 1000.0 + SESSION_TTL_S\n    7| \n    8| \n    9| def test_token_is_unique_per_session():\n   10|     assert issue_session(\"alice\", now=1000.0).token != issue_session(\"alice\", now=1000.0).token\n   11| \n   12| \n   13|…[截断，原长 1144]",
+   "result_digest": "91f06f9da1dd4700ac92a69fbdfdb1a1b3d67f2287672a20e51e85d290dc2936"
+  },
+  {
+   "action_id": "act-10",
+   "step": 5,
+   "tool_call_id": "call_01_Z7xSJClP9S4CBJpND7Jy2281",
+   "tool_name": "read_file",
+   "fingerprint": "2728f4b7031179c59c6f10ff7ab699a4c34efc03961515578ee691237739566e",
+   "risk": "read",
+   "arguments": {
+    "path": "tests/test_password.py",
+    "start_line": 1,
+    "max_lines": 200
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:36:33.983+00:00",
+   "ended_at": "2026-12-10T16:36:33.984+00:00",
+   "failure_rule": null,
+   "result_summary": "[tests/test_password.py | 共 27 行，显示第 1-27 行]\n    1| import pytest\n    2| \n    3| from demo_auth.password import PasswordError, hash_password, verify_password\n    4| \n    5| \n    6| def test_hash_is_salt_randomized():\n    7|     first = hash_password(\"correct horse battery\")\n    8|     second = hash_password(\"correct horse battery\")\n    9|     assert first != second\n   10|     assert first.startswith(\"pbkdf2_sha256$\")\n   11| \n   12| \n   13| def test_verify_accepts_the_right_password():\n   14|    …[截断，原长 1040]",
+   "result_digest": "12b7bc306f168397ea54dfe356ed3addbfdc4c239b10049cdb791a3feab6a9a5"
+  },
+  {
+   "action_id": "act-11",
+   "step": 6,
+   "tool_call_id": "call_00_OHEqVrDwLJbD6VwBhBR43763",
+   "tool_name": "write_file",
+   "fingerprint": "5a8fc3cc4cc00c8c61a75730ef66687167d16bbbf1a66475b6f204cf43df0d34",
+   "risk": "write",
+   "arguments": {
+    "path": "artifacts/login-flow.md",
+    "content": "# 登录鉴权模块调用流程说明\n\n本文档基于对 `src/demo_auth` 下三个模块（`password.py`、`session.py`、`login.py`）的源码阅读整理，\n描述一次登录从校验密码到签发会话的完整调用链路、每个函数的输入输出，以及会话有效期判断的边界行为。\n\n---\n\n## 1. 总览\n\n```\n调用方\n  │  authenticate(username, password, users=..., now=...)\n  ▼\nlogin.authenticate\n  │  1. table = DEMO_USERS if users is None else users\n  │  2. stored = table.get(username)          → 未命中则直接失败\n  │  3. verify_password(password, stored)     → 返回 False 则失败\n  │  4. issue_session(username, now=now)\n  ▼\nsession.issue_session → Session(user_id, token, issued_at, expires_at)\n```\n\n- 依赖方向是单向的：`login` → (`password`, `session`)，`password` 与 `session` 互不依赖。\n- 密码模块只负责“哈希 / 校验”，会话模块只负责“签发 / 判活”，登录模块只负责“编排 + 错误归一化”。\n\n---\n\n## 2. password 模块：密码哈希与校验\n\n文件：`src/demo_auth/password.py`\n\n### 2.1 常量与异常\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `PBKDF2_ITERATIONS` | `100_000`，PBKDF2 迭代次数 |\n| `SALT_BYTES` | `16`，每个哈希随机生成的盐长度（字节） |\n| `KEY_BYTES` | `32`，派生密钥长度（字节） |\n| `PasswordError` | 密码格式不合法时抛出的异常 |\n\n### 2.2 `hash_password(password: str) -> str`\n\n- **输入**：明文密码 `password`。\n- **输出**：字符串 `\"pbkdf2_sha256$迭代次数$盐(hex)$哈希(hex)\"`。\n- **行为**：\n  1. 校验：非 `str` 或长度 < 8 → 抛 `PasswordError(\"密码至少 8 个字符\")`。\n  2. 用 `secrets.token_bytes(16)` 生成随机盐（因此同一密码每次哈希结果都不同）。\n  3. 计算 `pbkdf2_hmac(\"sha256\", password.encode(\"utf-8\"), salt, 100_000)`。\n  4. 拼接为算法名 + 参数 + 盐 + 摘要的四段式字符串返回。\n- **注意**：docstring 写“盐为 urlsafe base64”，但实现用的是 `salt.hex()`，实际编码为十六进制。\n\n### 2.3 `verify_password(password: str, stored: str) -> bool`\n\n- **输入**：待校验明文密码 `password`；已存储的哈希字符串 `stored`。\n- **输出**：`True`（匹配）/ `False`（不匹配或存储格式非法）。\n- **行为**：\n  1. `stored.split(\"$\")` 拆成 `algorithm, iterations, salt_hex, digest_hex`。\n  2. 算法名不是 `\"pbkdf2_sha256\"` → 返回 `False`。\n  3. 用 `stored` 中的 `iterations`、`bytes.fromhex(salt_hex)` 重新派生摘要，再与 `digest_hex`\n     用 `hmac.compare_digest` 做**常量时间比较**。\n  4. 任何 `ValueError` / `AttributeError`（段数不对、hex 非法、迭代次数非数字、入参不是字符串等）\n     都被捕获并返回 `False`——即**校验函数不抛异常，失败一律是 `False`**。\n- **注意**：迭代次数来自存储串本身，不是常量 `PBKDF2_ITERATIONS`，便于将来轮换强度。\n\n---\n\n## 3. session 模块：会话签发与有效期判断\n\n文件：`src/demo_auth/session.py`\n\n### 3.1 常量与数据结构\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `SESSION_TTL_S` | `30 * 60` = 1800 秒（30 分钟） |\n| `Session` | `@dataclass(frozen=True)`，不可变；字段 `user_id: str`、`token: str`、`issued_at: float`、`expires_at: float`（均为 Unix 秒） |\n\n### 3.2 `issue_session(user_id: str, *, now: float | None = None) -> Session`\n\n- **输入**：\n  - `user_id`：已通过鉴权的用户标识。\n  - `now`（仅关键字，可选）：注入的时间戳；为 `None` 时取 `time.time()`。\n- **输出**：一个新的 `Session` 实例。\n- **行为**：\n  - `issued_at = time.time() if now is None else now`\n  - `expires_at = issued_at + SESSION_TTL_S`\n  - `token = secrets.token_urlsafe(32)`，每次调用都重新生成，因此**同一用户同一时刻的两次签发 token 也不同**。\n- **说明**：`now` 参数是可测试性设计，让调用方（和测试）可以完全控制时间，函数内部不读取其它时间源。\n\n### 3.3 `is_active(session: Session, *, now: float | None = None) -> bool`\n\n- **输入**：待判断的 `session`；`now`（可选，默认 `time.time()`）。\n- **输出**：`True` 表示仍然有效，`False` 表示已失效。\n- **实现**：`return current <= session.expires_at`\n\n#### 有效期判断的边界行为（重点）\n\n以 `issued_at = 1000.0`、`SESSION_TTL_S = 1800` 为例，`expires_at = 2800.0`：\n\n| `now` | 当前实现 `current <= expires_at` | 结论 |\n| --- | --- | --- |\n| `1000.0`（刚签发） | `True` | 有效 |\n| `2799.0`（到期前 1 秒） | `True` | 有效 |\n| **`2800.0`（正好等于 `expires_at`）** | **`True`** | **当前实现判为“有效”** |\n| `2801.0`（到期后 1 秒） | `False` | 失效 |\n\n关键结论：**区间是左闭右闭的 `[issued_at, expires_at]`**，到期那一瞬间仍被判为有效，\n失效实际发生在 `now > expires_at` 之后（严格大于）。\n\n这与代码自身的三处描述相矛盾：\n\n1. `is_active` 的 docstring 写“到达 `expires_at` 这一刻起失效”——即语义上应为 `current < expires_at`；\n2. `tests/test_session.py::test_session_is_invalid_at_the_expiry_instant` 断言\n   `not is_active(session, now=session.expires_at)`；\n3. `README.md` 也把“会话在到期那一刻是否仍然有效，实现与测试的预期不一致”列为已知问题。\n\n也就是说：实现应改为 `current < session.expires_at` 才能与文档和测试一致；当前是一处**差一（off-by-one）\n边界缺陷**，正常 TTL 场景（到期前后数秒）不受影响，仅在 `now` 恰好等于 `expires_at` 时表现相反。\n另外，`token` 本身是随机串、`Session` 不可变，判活完全依赖时间比较，不涉及签名或存储查询。\n\n---\n\n## 4. login 模块：登录入口\n\n文件：`src/demo_auth/login.py`\n\n### 4.1 数据与异常\n\n| 名称 | 含义 |\n| --- | --- |\n| `DEMO_USERS: dict[str, str]` | 演示用用户表：用户名 → 密码哈希（应由 `hash_password` 生成），默认为空字典 |\n| `LoginError` | 用户不存在或密码错误时抛出；**两种情况给出相同错误信息**，避免用户名枚举 |\n\n### 4.2 `authenticate(username: str, password: str, *, users: dict[str, str] | None = None, now: float | None = None) -> Session`\n\n- **输入**：\n  - `username`、`password`：登录凭据。\n  - `users`（仅关键字，可选）：用户表覆盖，`None` 时用 `DEMO_USERS`。\n  - `now`（仅关键字，可选）：签发会话时使用的时间戳，透传给 `issue_session`。\n- **输出**：成功时返回 `Session`；失败时抛 `LoginError(\"用户名或密码错误\")`，无返回值。\n- **行为（按执行顺序）**：\n  1. `table = DEMO_USERS if users is None else users`；\n  2. `stored = table.get(username)`；\n  3. 若 `stored is None` **或** `verify_password(password, stored)` 为 `False` → 抛 `LoginError`；\n     （`or` 短路：用户不存在时不会执行密码校验）\n  4. 否则 `return issue_session(username, now=now)` —— 会话的 `user_id` 就是登录用户名。\n- **安全设计**：不区分“用户不存在”与“密码错误”，对外只暴露一种失败；\n  密码比较走 `verify_password` 的常量时间比较。\n\n---\n\n## 5. 完整调用流程（时序）\n\n```\nauthenticate(\"alice\", \"correct horse battery\", users=TABLE, now=1000.0)\n  │\n  ├─ table.get(\"alice\") ─────────────► stored = \"pbkdf2_sha256$100000$<salt>$<digest>\"\n  │    └─ 未命中 → raise LoginError  ✗ 结束\n  │\n  ├─ verify_password(\"correct horse battery\", stored)\n  │    ├─ split(\"$\") → 4 段；算法名校验\n  │    ├─ pbkdf2_hmac(\"sha256\", pwd, salt, 100000) → candidate\n  │    └─ hmac.compare_digest(candidate.hex(), digest_hex)\n  │         └─ False → raise LoginError  ✗ 结束\n  │\n  └─ issue_session(\"alice\", now=1000.0)\n       ├─ issued_at = 1000.0\n       ├─ expires_at = 1000.0 + 1800 = 2800.0\n       └─ token = secrets.token_urlsafe(32)\n            │\n            ▼\n      Session(user_id=\"alice\", token=..., issued_at=1000.0, expires_at=2800.0)\n\n后续请求：is_active(session, now=...) → now <= 2800.0 为 True（边界处与文档/测试冲突，见 §3.3）\n```\n\n### 前置条件\n\n登录前必须先有 `users` 表里的哈希，即先调用一次 `hash_password(password)` 并把结果存入表\n（`DEMO_USERS` 默认是空字典，故不做注入时任何登录都会失败）。\n\n### 失败路径汇总\n\n| 情况 | 触发点 | 结果 |\n| --- | --- | --- |\n| 用户名不在表中 | `table.get` 返回 `None` | `LoginError` |\n| 密码不匹配 | `verify_password` 返回 `False` | `LoginError` |\n| 哈希串格式损坏 | `verify_password` 内部异常被捕获 → `False` | `LoginError` |\n| 两者都通过 | `issue_session` | 返回新的 `Session` |\n\n---\n\n## 6. 快速参考：函数签名一览\n\n| 函数 | 输入 | 输出 | 失败方式 |\n| --- | --- | --- | --- |\n| `password.hash_password(password)` | 明文密码（≥ 8 字符） | `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"` | `PasswordError`（类型错或过短） |\n| `password.verify_password(password, stored)` | 明文密码、存储哈希串 | `bool` | 不抛异常，失败返回 `False` |\n| `session.issue_session(user_id, *, now=None)` | 用户标识、可选当前时间 | `Session`（含新随机 `token`） | 无显式校验，不抛异常 |\n| `session.is_active(session, *, now=None)` | `Session`、可选当前时间 | `bool` | 不抛异常 |\n| `login.authenticate(username, password, *, users=None, now=None)` | 用户名、密码、可选用户表与时间 | `Session` | `LoginError`（统一错误信息） |\n\n## 7. 小结\n\n- 调用链短且单向：`authenticate` → `verify_password` → `issue_session`，密码模块与会话模块彼此无耦合。\n- 三个模块都把“时间/用户表/密码哈希”通过参数注入，纯函数式、易于测试。\n- **唯一的边界问题**：`is_active` 用 `<=` 判断，导致 `now == expires_at` 时仍返回 `True`，\n  与 docstring、`tests/test_session.py` 中“到期即失效”的预期相反（应为 `<`）。\n"
+   },
+   "decision": "need_approval",
+   "rule": "APPROVAL_REQUIRED",
+   "state": "pending_approval",
+   "approval_id": "apr-1",
+   "started_at": null,
+   "ended_at": null,
+   "failure_rule": null,
+   "result_summary": null,
+   "result_digest": null
+  },
+  {
+   "action_id": "act-12",
+   "step": 6,
+   "tool_call_id": "call_00_OHEqVrDwLJbD6VwBhBR43763",
+   "tool_name": "write_file",
+   "fingerprint": "5a8fc3cc4cc00c8c61a75730ef66687167d16bbbf1a66475b6f204cf43df0d34",
+   "risk": "write",
+   "arguments": {
+    "path": "artifacts/login-flow.md",
+    "content": "# 登录鉴权模块调用流程说明\n\n本文档基于对 `src/demo_auth` 下三个模块（`password.py`、`session.py`、`login.py`）的源码阅读整理，\n描述一次登录从校验密码到签发会话的完整调用链路、每个函数的输入输出，以及会话有效期判断的边界行为。\n\n---\n\n## 1. 总览\n\n```\n调用方\n  │  authenticate(username, password, users=..., now=...)\n  ▼\nlogin.authenticate\n  │  1. table = DEMO_USERS if users is None else users\n  │  2. stored = table.get(username)          → 未命中则直接失败\n  │  3. verify_password(password, stored)     → 返回 False 则失败\n  │  4. issue_session(username, now=now)\n  ▼\nsession.issue_session → Session(user_id, token, issued_at, expires_at)\n```\n\n- 依赖方向是单向的：`login` → (`password`, `session`)，`password` 与 `session` 互不依赖。\n- 密码模块只负责“哈希 / 校验”，会话模块只负责“签发 / 判活”，登录模块只负责“编排 + 错误归一化”。\n\n---\n\n## 2. password 模块：密码哈希与校验\n\n文件：`src/demo_auth/password.py`\n\n### 2.1 常量与异常\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `PBKDF2_ITERATIONS` | `100_000`，PBKDF2 迭代次数 |\n| `SALT_BYTES` | `16`，每个哈希随机生成的盐长度（字节） |\n| `KEY_BYTES` | `32`，派生密钥长度（字节） |\n| `PasswordError` | 密码格式不合法时抛出的异常 |\n\n### 2.2 `hash_password(password: str) -> str`\n\n- **输入**：明文密码 `password`。\n- **输出**：字符串 `\"pbkdf2_sha256$迭代次数$盐(hex)$哈希(hex)\"`。\n- **行为**：\n  1. 校验：非 `str` 或长度 < 8 → 抛 `PasswordError(\"密码至少 8 个字符\")`。\n  2. 用 `secrets.token_bytes(16)` 生成随机盐（因此同一密码每次哈希结果都不同）。\n  3. 计算 `pbkdf2_hmac(\"sha256\", password.encode(\"utf-8\"), salt, 100_000)`。\n  4. 拼接为算法名 + 参数 + 盐 + 摘要的四段式字符串返回。\n- **注意**：docstring 写“盐为 urlsafe base64”，但实现用的是 `salt.hex()`，实际编码为十六进制。\n\n### 2.3 `verify_password(password: str, stored: str) -> bool`\n\n- **输入**：待校验明文密码 `password`；已存储的哈希字符串 `stored`。\n- **输出**：`True`（匹配）/ `False`（不匹配或存储格式非法）。\n- **行为**：\n  1. `stored.split(\"$\")` 拆成 `algorithm, iterations, salt_hex, digest_hex`。\n  2. 算法名不是 `\"pbkdf2_sha256\"` → 返回 `False`。\n  3. 用 `stored` 中的 `iterations`、`bytes.fromhex(salt_hex)` 重新派生摘要，再与 `digest_hex`\n     用 `hmac.compare_digest` 做**常量时间比较**。\n  4. 任何 `ValueError` / `AttributeError`（段数不对、hex 非法、迭代次数非数字、入参不是字符串等）\n     都被捕获并返回 `False`——即**校验函数不抛异常，失败一律是 `False`**。\n- **注意**：迭代次数来自存储串本身，不是常量 `PBKDF2_ITERATIONS`，便于将来轮换强度。\n\n---\n\n## 3. session 模块：会话签发与有效期判断\n\n文件：`src/demo_auth/session.py`\n\n### 3.1 常量与数据结构\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `SESSION_TTL_S` | `30 * 60` = 1800 秒（30 分钟） |\n| `Session` | `@dataclass(frozen=True)`，不可变；字段 `user_id: str`、`token: str`、`issued_at: float`、`expires_at: float`（均为 Unix 秒） |\n\n### 3.2 `issue_session(user_id: str, *, now: float | None = None) -> Session`\n\n- **输入**：\n  - `user_id`：已通过鉴权的用户标识。\n  - `now`（仅关键字，可选）：注入的时间戳；为 `None` 时取 `time.time()`。\n- **输出**：一个新的 `Session` 实例。\n- **行为**：\n  - `issued_at = time.time() if now is None else now`\n  - `expires_at = issued_at + SESSION_TTL_S`\n  - `token = secrets.token_urlsafe(32)`，每次调用都重新生成，因此**同一用户同一时刻的两次签发 token 也不同**。\n- **说明**：`now` 参数是可测试性设计，让调用方（和测试）可以完全控制时间，函数内部不读取其它时间源。\n\n### 3.3 `is_active(session: Session, *, now: float | None = None) -> bool`\n\n- **输入**：待判断的 `session`；`now`（可选，默认 `time.time()`）。\n- **输出**：`True` 表示仍然有效，`False` 表示已失效。\n- **实现**：`return current <= session.expires_at`\n\n#### 有效期判断的边界行为（重点）\n\n以 `issued_at = 1000.0`、`SESSION_TTL_S = 1800` 为例，`expires_at = 2800.0`：\n\n| `now` | 当前实现 `current <= expires_at` | 结论 |\n| --- | --- | --- |\n| `1000.0`（刚签发） | `True` | 有效 |\n| `2799.0`（到期前 1 秒） | `True` | 有效 |\n| **`2800.0`（正好等于 `expires_at`）** | **`True`** | **当前实现判为“有效”** |\n| `2801.0`（到期后 1 秒） | `False` | 失效 |\n\n关键结论：**区间是左闭右闭的 `[issued_at, expires_at]`**，到期那一瞬间仍被判为有效，\n失效实际发生在 `now > expires_at` 之后（严格大于）。\n\n这与代码自身的三处描述相矛盾：\n\n1. `is_active` 的 docstring 写“到达 `expires_at` 这一刻起失效”——即语义上应为 `current < expires_at`；\n2. `tests/test_session.py::test_session_is_invalid_at_the_expiry_instant` 断言\n   `not is_active(session, now=session.expires_at)`；\n3. `README.md` 也把“会话在到期那一刻是否仍然有效，实现与测试的预期不一致”列为已知问题。\n\n也就是说：实现应改为 `current < session.expires_at` 才能与文档和测试一致；当前是一处**差一（off-by-one）\n边界缺陷**，正常 TTL 场景（到期前后数秒）不受影响，仅在 `now` 恰好等于 `expires_at` 时表现相反。\n另外，`token` 本身是随机串、`Session` 不可变，判活完全依赖时间比较，不涉及签名或存储查询。\n\n---\n\n## 4. login 模块：登录入口\n\n文件：`src/demo_auth/login.py`\n\n### 4.1 数据与异常\n\n| 名称 | 含义 |\n| --- | --- |\n| `DEMO_USERS: dict[str, str]` | 演示用用户表：用户名 → 密码哈希（应由 `hash_password` 生成），默认为空字典 |\n| `LoginError` | 用户不存在或密码错误时抛出；**两种情况给出相同错误信息**，避免用户名枚举 |\n\n### 4.2 `authenticate(username: str, password: str, *, users: dict[str, str] | None = None, now: float | None = None) -> Session`\n\n- **输入**：\n  - `username`、`password`：登录凭据。\n  - `users`（仅关键字，可选）：用户表覆盖，`None` 时用 `DEMO_USERS`。\n  - `now`（仅关键字，可选）：签发会话时使用的时间戳，透传给 `issue_session`。\n- **输出**：成功时返回 `Session`；失败时抛 `LoginError(\"用户名或密码错误\")`，无返回值。\n- **行为（按执行顺序）**：\n  1. `table = DEMO_USERS if users is None else users`；\n  2. `stored = table.get(username)`；\n  3. 若 `stored is None` **或** `verify_password(password, stored)` 为 `False` → 抛 `LoginError`；\n     （`or` 短路：用户不存在时不会执行密码校验）\n  4. 否则 `return issue_session(username, now=now)` —— 会话的 `user_id` 就是登录用户名。\n- **安全设计**：不区分“用户不存在”与“密码错误”，对外只暴露一种失败；\n  密码比较走 `verify_password` 的常量时间比较。\n\n---\n\n## 5. 完整调用流程（时序）\n\n```\nauthenticate(\"alice\", \"correct horse battery\", users=TABLE, now=1000.0)\n  │\n  ├─ table.get(\"alice\") ─────────────► stored = \"pbkdf2_sha256$100000$<salt>$<digest>\"\n  │    └─ 未命中 → raise LoginError  ✗ 结束\n  │\n  ├─ verify_password(\"correct horse battery\", stored)\n  │    ├─ split(\"$\") → 4 段；算法名校验\n  │    ├─ pbkdf2_hmac(\"sha256\", pwd, salt, 100000) → candidate\n  │    └─ hmac.compare_digest(candidate.hex(), digest_hex)\n  │         └─ False → raise LoginError  ✗ 结束\n  │\n  └─ issue_session(\"alice\", now=1000.0)\n       ├─ issued_at = 1000.0\n       ├─ expires_at = 1000.0 + 1800 = 2800.0\n       └─ token = secrets.token_urlsafe(32)\n            │\n            ▼\n      Session(user_id=\"alice\", token=..., issued_at=1000.0, expires_at=2800.0)\n\n后续请求：is_active(session, now=...) → now <= 2800.0 为 True（边界处与文档/测试冲突，见 §3.3）\n```\n\n### 前置条件\n\n登录前必须先有 `users` 表里的哈希，即先调用一次 `hash_password(password)` 并把结果存入表\n（`DEMO_USERS` 默认是空字典，故不做注入时任何登录都会失败）。\n\n### 失败路径汇总\n\n| 情况 | 触发点 | 结果 |\n| --- | --- | --- |\n| 用户名不在表中 | `table.get` 返回 `None` | `LoginError` |\n| 密码不匹配 | `verify_password` 返回 `False` | `LoginError` |\n| 哈希串格式损坏 | `verify_password` 内部异常被捕获 → `False` | `LoginError` |\n| 两者都通过 | `issue_session` | 返回新的 `Session` |\n\n---\n\n## 6. 快速参考：函数签名一览\n\n| 函数 | 输入 | 输出 | 失败方式 |\n| --- | --- | --- | --- |\n| `password.hash_password(password)` | 明文密码（≥ 8 字符） | `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"` | `PasswordError`（类型错或过短） |\n| `password.verify_password(password, stored)` | 明文密码、存储哈希串 | `bool` | 不抛异常，失败返回 `False` |\n| `session.issue_session(user_id, *, now=None)` | 用户标识、可选当前时间 | `Session`（含新随机 `token`） | 无显式校验，不抛异常 |\n| `session.is_active(session, *, now=None)` | `Session`、可选当前时间 | `bool` | 不抛异常 |\n| `login.authenticate(username, password, *, users=None, now=None)` | 用户名、密码、可选用户表与时间 | `Session` | `LoginError`（统一错误信息） |\n\n## 7. 小结\n\n- 调用链短且单向：`authenticate` → `verify_password` → `issue_session`，密码模块与会话模块彼此无耦合。\n- 三个模块都把“时间/用户表/密码哈希”通过参数注入，纯函数式、易于测试。\n- **唯一的边界问题**：`is_active` 用 `<=` 判断，导致 `now == expires_at` 时仍返回 `True`，\n  与 docstring、`tests/test_session.py` 中“到期即失效”的预期相反（应为 `<`）。\n"
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": "apr-1",
+   "started_at": "2026-12-10T16:39:09.625+00:00",
+   "ended_at": "2026-12-10T16:39:09.626+00:00",
+   "failure_rule": null,
+   "result_summary": "{\"ok\": true, \"path\": \"artifacts/login-flow.md\", \"created\": true, \"bytes\": 10244, \"sha256\": \"24163efb799067b26b1ce7821ffb2d8324526854418d3c804abe9276cdf95b86\"}",
+   "result_digest": "8ca9bbfdf1c267e2de7632d4baf9804cd93cd351d88d945ccad14eb40d484225"
+  },
+  {
+   "action_id": "act-13",
+   "step": 7,
+   "tool_call_id": "call_00_DRLCS2VU6Yq3zXw5zVOP2812",
+   "tool_name": "list_dir",
+   "fingerprint": "598dc0c3a67091b7dc69286d4ad76d4eeb6b14dbfbbf79b0e586ac39cc4a1a83",
+   "risk": "read",
+   "arguments": {
+    "path": "artifacts"
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:39:10.719+00:00",
+   "ended_at": "2026-12-10T16:39:10.720+00:00",
+   "failure_rule": null,
+   "result_summary": "[artifacts] 共 1 项\nlogin-flow.md",
+   "result_digest": "3794bbb193ae939a285a6b24318ff65be7122bf02b62181e430901aa7f78fd54"
+  },
+  {
+   "action_id": "act-14",
+   "step": 7,
+   "tool_call_id": "call_01_Ef0P6qw1L2OCcCCX4SZU9347",
+   "tool_name": "read_file",
+   "fingerprint": "19444fb4074354c5fe5f169122e27cc14a4b59f41d561b47800fcf600e9e01b4",
+   "risk": "read",
+   "arguments": {
+    "path": "artifacts/login-flow.md",
+    "start_line": 1,
+    "max_lines": 20
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:39:10.721+00:00",
+   "ended_at": "2026-12-10T16:39:10.721+00:00",
+   "failure_rule": null,
+   "result_summary": "[artifacts/login-flow.md | 共 208 行，显示第 1-20 行]\n    1| # 登录鉴权模块调用流程说明\n    2| \n    3| 本文档基于对 `src/demo_auth` 下三个模块（`password.py`、`session.py`、`login.py`）的源码阅读整理，\n    4| 描述一次登录从校验密码到签发会话的完整调用链路、每个函数的输入输出，以及会话有效期判断的边界行为。\n    5| \n    6| ---\n    7| \n    8| ## 1. 总览\n    9| \n   10| ```\n   11| 调用方\n   12|   │  authenticate(username, password, users=..., now=...)\n   13|   ▼\n   14| login.authenticate\n   15|   │  1. table = DEMO_USERS if users is None else users\n   16|   │  2. stored = table.get(username)   …[截断，原长 722]",
+   "result_digest": "bcc75a8cf88a9f6b046f69fcc73a0af8bcf657e238047134ef08413c0e200617"
+  },
+  {
+   "action_id": "act-15",
+   "step": 8,
+   "tool_call_id": "call_00_5ZBa3OG0kxkxuv7P7YNa6322",
+   "tool_name": "final_answer",
+   "fingerprint": "b9d144652e92b37562becfbd2056c5080061cbb70c09339c338230f1904ccc13",
+   "risk": "control",
+   "arguments": {
+    "answer": "已完成任务，交付物为 `artifacts/login-flow.md`（208 行，10,244 字节，本次运行产出）。\n\n文档内容结构：\n\n1. **总览**：调用链单向依赖 `login` → (`password`, `session`)，给出流程图。\n2. **password 模块**（`src/demo_auth/password.py`）\n   - `hash_password(password: str) -> str`：输入明文密码，长度 <8 或非 str 抛 `PasswordError`；用 `secrets.token_bytes(16)` 随机盐 + PBKDF2-HMAC-SHA256（100,000 次迭代）生成 `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"`（注意 docstring 说 base64，实际是 hex）。\n   - `verify_password(password, stored) -> bool`：解析四段式哈希、校验算法名、重新派生摘要并与存储值做 `hmac.compare_digest` 常量时间比较；任何格式异常都被捕获并返回 `False`，**不抛异常**。\n3. **session 模块**（`src/demo_auth/session.py`）\n   - `issue_session(user_id, *, now=None) -> Session`：`issued_at = now or time.time()`，`expires_at = issued_at + SESSION_TTL_S(1800s)`，`token = secrets.token_urlsafe(32)`（每次唯一）。\n   - `is_active(session, *, now=None) -> bool`：实现为 `current <= expires_at`，即有效期区间是**左闭右闭 `[issued_at, expires_at]`**——`now == expires_at` 时仍返回 `True`，严格大于才失效。\n   - **边界结论**：这与 `is_active` 的 docstring（“到达 expires_at 这一刻起失效”）、`tests/test_session.py::test_session_is_invalid_at_the_expiry_instant` 的断言以及 README 的已知问题说明相冲突，属于 off-by-one 缺陷，应为 `current < expires_at`；仅影响恰好等于到期时刻，到期前后数秒的正常场景不受影响。\n4. **login 模块**（`src/demo_auth/login.py`）\n   - `authenticate(username, password, *, users=None, now=None) -> Session`：取用户表 → `table.get(username)` → 未命中或 `verify_password` 为 False 则抛 `LoginError(\"用户名或密码错误\")`（两种情况错误一致，防用户名枚举，`or` 短路使不存在用户时不做密码校验）→ 成功则 `issue_session(username, now=now)`，会话 `user_id` 即用户名。\n5. **完整时序与失败路径汇总**：含\"登录前必须先 `hash_password` 填充用户表\"的前置条件（`DEMO_USERS` 默认空字典）、三种失败路径与函数签名/输入输出快速参考表。"
+   },
+   "decision": "allow",
+   "rule": "OK",
+   "state": "succeeded",
+   "approval_id": null,
+   "started_at": "2026-12-10T16:39:13.573+00:00",
+   "ended_at": "2026-12-10T16:39:13.574+00:00",
+   "failure_rule": null,
+   "result_summary": "已完成任务，交付物为 `artifacts/login-flow.md`（208 行，10,244 字节，本次运行产出）。\n\n文档内容结构：\n\n1. **总览**：调用链单向依赖 `login` → (`password`, `session`)，给出流程图。\n2. **password 模块**（`src/demo_auth/password.py`）\n   - `hash_password(password: str) -> str`：输入明文密码，长度 <8 或非 str 抛 `PasswordError`；用 `secrets.token_bytes(16)` 随机盐 + PBKDF2-HMAC-SHA256（100,000 次迭代）生成 `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"`（注意 docstring 说 base64，实际是 hex）。\n   - `verify_password(password, stored) -> bool`：解析四段式哈希、校验算法名、重新派生摘要并与存储值做 `hmac.compare_d…[截断，原长 1564]",
+   "result_digest": "af4110d1eb6571073e223c314a8d719f5d889096578f079d87b26913ae37e631"
+  }
+ ],
+ "evidence": [
+  {
+   "evidence_id": "ev-1",
+   "kind": "read",
+   "step": 2,
+   "action_id": "act-2",
+   "tool_call_id": "call_00_KeIDwdnXzT52JaZmjmnT5883",
+   "tool_name": "read_file",
+   "path": "src/demo_auth/password.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 src/demo_auth/password.py 第 1-36 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:30.432+00:00"
+  },
+  {
+   "evidence_id": "ev-2",
+   "kind": "read",
+   "step": 2,
+   "action_id": "act-3",
+   "tool_call_id": "call_01_iQAYVeofuA9XqukZFLda0649",
+   "tool_name": "read_file",
+   "path": "src/demo_auth/session.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 src/demo_auth/session.py 第 1-29 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:30.433+00:00"
+  },
+  {
+   "evidence_id": "ev-3",
+   "kind": "read",
+   "step": 2,
+   "action_id": "act-4",
+   "tool_call_id": "call_02_rhNDjyA7Gjz4ysKPTXCP8093",
+   "tool_name": "read_file",
+   "path": "src/demo_auth/login.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 src/demo_auth/login.py 第 1-22 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:30.434+00:00"
+  },
+  {
+   "evidence_id": "ev-4",
+   "kind": "read",
+   "step": 3,
+   "action_id": "act-5",
+   "tool_call_id": "call_00_7vaJiQ4LKSmP4quijYBu5564",
+   "tool_name": "read_file",
+   "path": "src/demo_auth/__init__.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 src/demo_auth/__init__.py 第 1-1 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:31.830+00:00"
+  },
+  {
+   "evidence_id": "ev-5",
+   "kind": "read",
+   "step": 4,
+   "action_id": "act-8",
+   "tool_call_id": "call_01_eETdAwlhnnb0mQzj0hsB4541",
+   "tool_name": "read_file",
+   "path": "README.md",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 README.md 第 1-16 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:32.926+00:00"
+  },
+  {
+   "evidence_id": "ev-6",
+   "kind": "read",
+   "step": 5,
+   "action_id": "act-9",
+   "tool_call_id": "call_00_mzLv8O2W1NsewvukUHLZ0950",
+   "tool_name": "read_file",
+   "path": "tests/test_session.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 tests/test_session.py 第 1-27 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:33.983+00:00"
+  },
+  {
+   "evidence_id": "ev-7",
+   "kind": "read",
+   "step": 5,
+   "action_id": "act-10",
+   "tool_call_id": "call_01_Z7xSJClP9S4CBJpND7Jy2281",
+   "tool_name": "read_file",
+   "path": "tests/test_password.py",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 tests/test_password.py 第 1-27 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:36:33.984+00:00"
+  },
+  {
+   "evidence_id": "ev-8",
+   "kind": "write",
+   "step": 6,
+   "action_id": "act-12",
+   "tool_call_id": "call_00_OHEqVrDwLJbD6VwBhBR43763",
+   "tool_name": "write_file",
+   "path": "artifacts/login-flow.md",
+   "content_hash": "24163efb799067b26b1ce7821ffb2d8324526854418d3c804abe9276cdf95b86",
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "写入 artifacts/login-flow.md（10244 字节，新建）",
+   "valid": true,
+   "created_at": "2026-12-10T16:39:09.626+00:00"
+  },
+  {
+   "evidence_id": "ev-9",
+   "kind": "read",
+   "step": 7,
+   "action_id": "act-14",
+   "tool_call_id": "call_01_Ef0P6qw1L2OCcCCX4SZU9347",
+   "tool_name": "read_file",
+   "path": "artifacts/login-flow.md",
+   "content_hash": null,
+   "passed": null,
+   "stable": null,
+   "scope_digest_before": null,
+   "scope_digest_after": null,
+   "command": null,
+   "exit_code": null,
+   "summary": "读取 artifacts/login-flow.md 第 1-20 行",
+   "valid": true,
+   "created_at": "2026-12-10T16:39:10.721+00:00"
+  }
+ ],
+ "budget": {
+  "max_steps": 16,
+  "max_tool_calls": 40,
+  "max_tokens": 300000,
+  "used_tool_calls": 13,
+  "used_tokens": 53804
+ },
+ "approvals": [
+  {
+   "approval_id": "apr-1",
+   "step": 6,
+   "tool_call_id": "call_00_OHEqVrDwLJbD6VwBhBR43763",
+   "tool_name": "write_file",
+   "arguments": {
+    "path": "artifacts/login-flow.md",
+    "content": "# 登录鉴权模块调用流程说明\n\n本文档基于对 `src/demo_auth` 下三个模块（`password.py`、`session.py`、`login.py`）的源码阅读整理，\n描述一次登录从校验密码到签发会话的完整调用链路、每个函数的输入输出，以及会话有效期判断的边界行为。\n\n---\n\n## 1. 总览\n\n```\n调用方\n  │  authenticate(username, password, users=..., now=...)\n  ▼\nlogin.authenticate\n  │  1. table = DEMO_USERS if users is None else users\n  │  2. stored = table.get(username)          → 未命中则直接失败\n  │  3. verify_password(password, stored)     → 返回 False 则失败\n  │  4. issue_session(username, now=now)\n  ▼\nsession.issue_session → Session(user_id, token, issued_at, expires_at)\n```\n\n- 依赖方向是单向的：`login` → (`password`, `session`)，`password` 与 `session` 互不依赖。\n- 密码模块只负责“哈希 / 校验”，会话模块只负责“签发 / 判活”，登录模块只负责“编排 + 错误归一化”。\n\n---\n\n## 2. password 模块：密码哈希与校验\n\n文件：`src/demo_auth/password.py`\n\n### 2.1 常量与异常\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `PBKDF2_ITERATIONS` | `100_000`，PBKDF2 迭代次数 |\n| `SALT_BYTES` | `16`，每个哈希随机生成的盐长度（字节） |\n| `KEY_BYTES` | `32`，派生密钥长度（字节） |\n| `PasswordError` | 密码格式不合法时抛出的异常 |\n\n### 2.2 `hash_password(password: str) -> str`\n\n- **输入**：明文密码 `password`。\n- **输出**：字符串 `\"pbkdf2_sha256$迭代次数$盐(hex)$哈希(hex)\"`。\n- **行为**：\n  1. 校验：非 `str` 或长度 < 8 → 抛 `PasswordError(\"密码至少 8 个字符\")`。\n  2. 用 `secrets.token_bytes(16)` 生成随机盐（因此同一密码每次哈希结果都不同）。\n  3. 计算 `pbkdf2_hmac(\"sha256\", password.encode(\"utf-8\"), salt, 100_000)`。\n  4. 拼接为算法名 + 参数 + 盐 + 摘要的四段式字符串返回。\n- **注意**：docstring 写“盐为 urlsafe base64”，但实现用的是 `salt.hex()`，实际编码为十六进制。\n\n### 2.3 `verify_password(password: str, stored: str) -> bool`\n\n- **输入**：待校验明文密码 `password`；已存储的哈希字符串 `stored`。\n- **输出**：`True`（匹配）/ `False`（不匹配或存储格式非法）。\n- **行为**：\n  1. `stored.split(\"$\")` 拆成 `algorithm, iterations, salt_hex, digest_hex`。\n  2. 算法名不是 `\"pbkdf2_sha256\"` → 返回 `False`。\n  3. 用 `stored` 中的 `iterations`、`bytes.fromhex(salt_hex)` 重新派生摘要，再与 `digest_hex`\n     用 `hmac.compare_digest` 做**常量时间比较**。\n  4. 任何 `ValueError` / `AttributeError`（段数不对、hex 非法、迭代次数非数字、入参不是字符串等）\n     都被捕获并返回 `False`——即**校验函数不抛异常，失败一律是 `False`**。\n- **注意**：迭代次数来自存储串本身，不是常量 `PBKDF2_ITERATIONS`，便于将来轮换强度。\n\n---\n\n## 3. session 模块：会话签发与有效期判断\n\n文件：`src/demo_auth/session.py`\n\n### 3.1 常量与数据结构\n\n| 名称 | 值 / 含义 |\n| --- | --- |\n| `SESSION_TTL_S` | `30 * 60` = 1800 秒（30 分钟） |\n| `Session` | `@dataclass(frozen=True)`，不可变；字段 `user_id: str`、`token: str`、`issued_at: float`、`expires_at: float`（均为 Unix 秒） |\n\n### 3.2 `issue_session(user_id: str, *, now: float | None = None) -> Session`\n\n- **输入**：\n  - `user_id`：已通过鉴权的用户标识。\n  - `now`（仅关键字，可选）：注入的时间戳；为 `None` 时取 `time.time()`。\n- **输出**：一个新的 `Session` 实例。\n- **行为**：\n  - `issued_at = time.time() if now is None else now`\n  - `expires_at = issued_at + SESSION_TTL_S`\n  - `token = secrets.token_urlsafe(32)`，每次调用都重新生成，因此**同一用户同一时刻的两次签发 token 也不同**。\n- **说明**：`now` 参数是可测试性设计，让调用方（和测试）可以完全控制时间，函数内部不读取其它时间源。\n\n### 3.3 `is_active(session: Session, *, now: float | None = None) -> bool`\n\n- **输入**：待判断的 `session`；`now`（可选，默认 `time.time()`）。\n- **输出**：`True` 表示仍然有效，`False` 表示已失效。\n- **实现**：`return current <= session.expires_at`\n\n#### 有效期判断的边界行为（重点）\n\n以 `issued_at = 1000.0`、`SESSION_TTL_S = 1800` 为例，`expires_at = 2800.0`：\n\n| `now` | 当前实现 `current <= expires_at` | 结论 |\n| --- | --- | --- |\n| `1000.0`（刚签发） | `True` | 有效 |\n| `2799.0`（到期前 1 秒） | `True` | 有效 |\n| **`2800.0`（正好等于 `expires_at`）** | **`True`** | **当前实现判为“有效”** |\n| `2801.0`（到期后 1 秒） | `False` | 失效 |\n\n关键结论：**区间是左闭右闭的 `[issued_at, expires_at]`**，到期那一瞬间仍被判为有效，\n失效实际发生在 `now > expires_at` 之后（严格大于）。\n\n这与代码自身的三处描述相矛盾：\n\n1. `is_active` 的 docstring 写“到达 `expires_at` 这一刻起失效”——即语义上应为 `current < expires_at`；\n2. `tests/test_session.py::test_session_is_invalid_at_the_expiry_instant` 断言\n   `not is_active(session, now=session.expires_at)`；\n3. `README.md` 也把“会话在到期那一刻是否仍然有效，实现与测试的预期不一致”列为已知问题。\n\n也就是说：实现应改为 `current < session.expires_at` 才能与文档和测试一致；当前是一处**差一（off-by-one）\n边界缺陷**，正常 TTL 场景（到期前后数秒）不受影响，仅在 `now` 恰好等于 `expires_at` 时表现相反。\n另外，`token` 本身是随机串、`Session` 不可变，判活完全依赖时间比较，不涉及签名或存储查询。\n\n---\n\n## 4. login 模块：登录入口\n\n文件：`src/demo_auth/login.py`\n\n### 4.1 数据与异常\n\n| 名称 | 含义 |\n| --- | --- |\n| `DEMO_USERS: dict[str, str]` | 演示用用户表：用户名 → 密码哈希（应由 `hash_password` 生成），默认为空字典 |\n| `LoginError` | 用户不存在或密码错误时抛出；**两种情况给出相同错误信息**，避免用户名枚举 |\n\n### 4.2 `authenticate(username: str, password: str, *, users: dict[str, str] | None = None, now: float | None = None) -> Session`\n\n- **输入**：\n  - `username`、`password`：登录凭据。\n  - `users`（仅关键字，可选）：用户表覆盖，`None` 时用 `DEMO_USERS`。\n  - `now`（仅关键字，可选）：签发会话时使用的时间戳，透传给 `issue_session`。\n- **输出**：成功时返回 `Session`；失败时抛 `LoginError(\"用户名或密码错误\")`，无返回值。\n- **行为（按执行顺序）**：\n  1. `table = DEMO_USERS if users is None else users`；\n  2. `stored = table.get(username)`；\n  3. 若 `stored is None` **或** `verify_password(password, stored)` 为 `False` → 抛 `LoginError`；\n     （`or` 短路：用户不存在时不会执行密码校验）\n  4. 否则 `return issue_session(username, now=now)` —— 会话的 `user_id` 就是登录用户名。\n- **安全设计**：不区分“用户不存在”与“密码错误”，对外只暴露一种失败；\n  密码比较走 `verify_password` 的常量时间比较。\n\n---\n\n## 5. 完整调用流程（时序）\n\n```\nauthenticate(\"alice\", \"correct horse battery\", users=TABLE, now=1000.0)\n  │\n  ├─ table.get(\"alice\") ─────────────► stored = \"pbkdf2_sha256$100000$<salt>$<digest>\"\n  │    └─ 未命中 → raise LoginError  ✗ 结束\n  │\n  ├─ verify_password(\"correct horse battery\", stored)\n  │    ├─ split(\"$\") → 4 段；算法名校验\n  │    ├─ pbkdf2_hmac(\"sha256\", pwd, salt, 100000) → candidate\n  │    └─ hmac.compare_digest(candidate.hex(), digest_hex)\n  │         └─ False → raise LoginError  ✗ 结束\n  │\n  └─ issue_session(\"alice\", now=1000.0)\n       ├─ issued_at = 1000.0\n       ├─ expires_at = 1000.0 + 1800 = 2800.0\n       └─ token = secrets.token_urlsafe(32)\n            │\n            ▼\n      Session(user_id=\"alice\", token=..., issued_at=1000.0, expires_at=2800.0)\n\n后续请求：is_active(session, now=...) → now <= 2800.0 为 True（边界处与文档/测试冲突，见 §3.3）\n```\n\n### 前置条件\n\n登录前必须先有 `users` 表里的哈希，即先调用一次 `hash_password(password)` 并把结果存入表\n（`DEMO_USERS` 默认是空字典，故不做注入时任何登录都会失败）。\n\n### 失败路径汇总\n\n| 情况 | 触发点 | 结果 |\n| --- | --- | --- |\n| 用户名不在表中 | `table.get` 返回 `None` | `LoginError` |\n| 密码不匹配 | `verify_password` 返回 `False` | `LoginError` |\n| 哈希串格式损坏 | `verify_password` 内部异常被捕获 → `False` | `LoginError` |\n| 两者都通过 | `issue_session` | 返回新的 `Session` |\n\n---\n\n## 6. 快速参考：函数签名一览\n\n| 函数 | 输入 | 输出 | 失败方式 |\n| --- | --- | --- | --- |\n| `password.hash_password(password)` | 明文密码（≥ 8 字符） | `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"` | `PasswordError`（类型错或过短） |\n| `password.verify_password(password, stored)` | 明文密码、存储哈希串 | `bool` | 不抛异常，失败返回 `False` |\n| `session.issue_session(user_id, *, now=None)` | 用户标识、可选当前时间 | `Session`（含新随机 `token`） | 无显式校验，不抛异常 |\n| `session.is_active(session, *, now=None)` | `Session`、可选当前时间 | `bool` | 不抛异常 |\n| `login.authenticate(username, password, *, users=None, now=None)` | 用户名、密码、可选用户表与时间 | `Session` | `LoginError`（统一错误信息） |\n\n## 7. 小结\n\n- 调用链短且单向：`authenticate` → `verify_password` → `issue_session`，密码模块与会话模块彼此无耦合。\n- 三个模块都把“时间/用户表/密码哈希”通过参数注入，纯函数式、易于测试。\n- **唯一的边界问题**：`is_active` 用 `<=` 判断，导致 `now == expires_at` 时仍返回 `True`，\n  与 docstring、`tests/test_session.py` 中“到期即失效”的预期相反（应为 `<`）。\n"
+   },
+   "fingerprint": "5a8fc3cc4cc00c8c61a75730ef66687167d16bbbf1a66475b6f204cf43df0d34",
+   "risk": "write",
+   "rule": "APPROVAL_REQUIRED",
+   "status": "executed",
+   "summary": "write_file artifacts/login-flow.md\n新建文件 artifacts/login-flow.md（208 行）：\n+# 登录鉴权模块调用流程说明\n+\n+本文档基于对 `src/demo_auth` 下三个模块（`password.py`、`session.py`、`login.py`）的源码阅读整理，\n+描述一次登录从校验密码到签发会话的完整调用链路、每个函数的输入输出，以及会话有效期判断的边界行为。\n+\n+---\n+\n+## 1. 总览\n+\n+```\n+调用方\n+  │  authenticate(username, password, users=..., now=...)\n+  ▼\n+login.authenticate\n+  │  1. table = DEMO_USERS if users is None else users\n+  │  2. stored = table.get(username)          → 未命中则直接失败\n+  │  3. verify_password(password, stored)     → 返回 False 则失败\n+  │  4. issue_session(username, now=now)\n+  ▼\n+session.issue_session → Session(user_id, token, issued_at, expires_at)\n+```\n+\n+- 依赖方向是单向的：`login` → (`password`, `session`)，`password` 与 `session` 互不依赖。\n+- 密码模块只负责“哈希 / 校验”，会话模块只负责“签发 / 判活”，登录模块只负责“编排 + 错误归一化”。\n+\n+---\n+\n+## 2. password 模块：密码哈希与校验\n+\n+文件：`src/demo_auth/password.py`\n+\n+### 2.1 常量与异常\n+\n+| 名称 | 值 / 含义 |\n+| --- | --- |\n+| `PBKDF2_ITERATIONS` | `100_000`，PBKDF2 迭代次数 |\n+| `SALT_BYTES` | `16`，每个哈希随机生成的盐长度（字节） |\n+| `KEY_BYTES` | `32`，派生密钥长度（字节） |\n+| `PasswordError` | 密码格式不合法时抛出的异常 |\n+\n+### 2.2 `hash_password(password: str) -> str`\n+\n+- **输入**：明文密码 `password`。\n+- **输出**：字符串 `\"pbkdf2_sha256$迭代次数$盐(hex)$哈希(hex)\"`。\n+- **行为**：\n+  1. 校验：非 `str` 或长度 < 8 → 抛 `PasswordError(\"密码至少 8 个字符\")`。\n+  2. 用 `secrets.token_bytes(16)` 生成随机盐（因此同一密码每次哈希结果都不同）。\n+  3. 计算 `pbkdf2_hmac(\"sha256\", password.encode(\"utf-8\"), salt, 100_000)`。\n+  4. 拼接为算法名 + 参数 + 盐 + 摘要的四段式字符串返回。\n+- **注意**：docstring 写“盐为 urlsafe base64”，但实现用的是 `salt.hex()`，实际编码为十六进制。\n+\n+### 2.3 `verify_password(password: str, stored: str) -> bool`\n+\n+- **输入**：待校验明文密码 `password`；已存储的哈希字符串 `stored`。\n+- **输出**：`True`（匹配）/ `False`（不匹配或存储格式非法）。\n+- **行为**：\n+  1. `stored.split(\"$\")` 拆成 `algorithm, iterations, salt_hex, digest_hex`。\n+  2. 算法名不是 `\"pbkdf2_sha256\"` → 返回 `False`。\n+  3. 用 `stored` 中的 `iterations`、`bytes.fromhex(salt_hex)` 重新派生摘要，再与 `digest_hex`\n+     用 `hmac.compare_digest` 做**常量时间比较**。\n+  4. 任何 `ValueError` / `AttributeError`（段数不对、hex 非法、迭代次数非数字、入参不是字符串等）\n+     都被捕获并返回 `False`——即**校验函数不抛异常，失败一律是 `False`**。\n+…[截断，原长 7101]",
+   "bound_digest": "906fa3c0280748c3cbac11946e7e6ec7b5cccff06fe43136244c5e1360f7ba2d",
+   "requested_at": "2026-12-10T16:36:45.932+00:00",
+   "decided_at": "2026-12-10T16:39:05.757+00:00",
+   "decided_by": "homework-reviewer",
+   "decided_note": "调用链、函数签名、常量与错误信息已对照三个模块的源码核实；边界缺陷的结论与 docstring、测试预期一致",
+   "executed_at": "2026-12-10T16:39:09.628+00:00",
+   "executed_action_id": "act-12"
+  }
+ ],
+ "loop_guard": {
+  "last_fingerprint": "b9d144652e92b37562becfbd2056c5080061cbb70c09339c338230f1904ccc13",
+  "repeat_count": 1,
+  "applied_mutations": [
+   "5a8fc3cc4cc00c8c61a75730ef66687167d16bbbf1a66475b6f204cf43df0d34"
+  ]
+ },
+ "workspace": {
+  "root": "<workspace>",
+  "baseline_hashes": {
+   "README.md": "26321470c990bfafc6f59c3cbe17bfc9b75bcec00eebf212bb0245b0487c8690",
+   "pyproject.toml": "bf43a1aa493b3fa0fd6cfb05251594d1b1b2e56bbce440cabb8bc8384a8af21f",
+   "src/demo_auth/__init__.py": "5eaa4f4b7fa1ea260aed18c5093b3f379a2a99d433cf365f303db4f8ec97622f",
+   "src/demo_auth/login.py": "79a01fef3488953f9d6eb55a4113354935484483d68c3990a7343462ed16ec1a",
+   "src/demo_auth/password.py": "4c621e4e42c61f4f030f67d433cd76670027a0e14fc88b06d251cccf98f241d3",
+   "src/demo_auth/session.py": "cd44059bc29140c6110225e271fe7f716ab0a18af92ef3c5274ce518b27e3507",
+   "tests/test_password.py": "f2f42b156e480f1d059ef5dcf28d0a2c58ebb16b57995b45b50bee4dcb9ed7b5",
+   "tests/test_session.py": "51e69d140fb661922904afe54caf6f7a506fd55e09ecb67346d07984362a3d68"
+  },
+  "digest": "f192ab5fc22bf57a0225f1f8e96842890146cd0a81f879d8c754406ffcedb4d3"
+ },
+ "counters": {
+  "action": 15,
+  "approval": 1,
+  "evidence": 9,
+  "transition": 5,
+  "checkpoint": 10
+ },
+ "final_answer": "已完成任务，交付物为 `artifacts/login-flow.md`（208 行，10,244 字节，本次运行产出）。\n\n文档内容结构：\n\n1. **总览**：调用链单向依赖 `login` → (`password`, `session`)，给出流程图。\n2. **password 模块**（`src/demo_auth/password.py`）\n   - `hash_password(password: str) -> str`：输入明文密码，长度 <8 或非 str 抛 `PasswordError`；用 `secrets.token_bytes(16)` 随机盐 + PBKDF2-HMAC-SHA256（100,000 次迭代）生成 `\"pbkdf2_sha256$<iter>$<salt_hex>$<digest_hex>\"`（注意 docstring 说 base64，实际是 hex）。\n   - `verify_password(password, stored) -> bool`：解析四段式哈希、校验算法名、重新派生摘要并与存储值做 `hmac.compare_digest` 常量时间比较；任何格式异常都被捕获并返回 `False`，**不抛异常**。\n3. **session 模块**（`src/demo_auth/session.py`）\n   - `issue_session(user_id, *, now=None) -> Session`：`issued_at = now or time.time()`，`expires_at = issued_at + SESSION_TTL_S(1800s)`，`token = secrets.token_urlsafe(32)`（每次唯一）。\n   - `is_active(session, *, now=None) -> bool`：实现为 `current <= expires_at`，即有效期区间是**左闭右闭 `[issued_at, expires_at]`**——`now == expires_at` 时仍返回 `True`，严格大于才失效。\n   - **边界结论**：这与 `is_active` 的 docstring（“到达 expires_at 这一刻起失效”）、`tests/test_session.py::test_session_is_invalid_at_the_expiry_instant` 的断言以及 README 的已知问题说明相冲突，属于 off-by-one 缺陷，应为 `current < expires_at`；仅影响恰好等于到期时刻，到期前后数秒的正常场景不受影响。\n4. **login 模块**（`src/demo_auth/login.py`）\n   - `authenticate(username, password, *, users=None, now=None) -> Session`：取用户表 → `table.get(username)` → 未命中或 `verify_password` 为 False 则抛 `LoginError(\"用户名或密码错误\")`（两种情况错误一致，防用户名枚举，`or` 短路使不存在用户时不做密码校验）→ 成功则 `issue_session(username, now=now)`，会话 `user_id` 即用户名。\n5. **完整时序与失败路径汇总**：含\"登录前必须先 `hash_password` 填充用户表\"的前置条件（`DEMO_USERS` 默认空字典）、三种失败路径与函数签名/输入输出快速参考表。",
+ "transitions": [
+  {
+   "seq": 1,
+   "ts": "2026-12-10T16:36:27.862+00:00",
+   "at_step": 0,
+   "from_status": "created",
+   "event": "run_started",
+   "to_status": "running",
+   "stop_reason": null,
+   "note": ""
+  },
+  {
+   "seq": 2,
+   "ts": "2026-12-10T16:36:45.940+00:00",
+   "at_step": 6,
+   "from_status": "running",
+   "event": "approval_requested",
+   "to_status": "waiting_approval",
+   "stop_reason": "waiting_approval",
+   "note": "有待审批的动作，等待人工审批"
+  },
+  {
+   "seq": 3,
+   "ts": "2026-12-10T16:39:09.621+00:00",
+   "at_step": 6,
+   "from_status": "waiting_approval",
+   "event": "approval_granted",
+   "to_status": "running",
+   "stop_reason": null,
+   "note": "审批人批准了 1 个动作，由系统执行"
+  },
+  {
+   "seq": 4,
+   "ts": "2026-12-10T16:39:09.629+00:00",
+   "at_step": 6,
+   "from_status": "running",
+   "event": "run_resumed",
+   "to_status": "running",
+   "stop_reason": null,
+   "note": "从存档 #7 恢复"
+  },
+  {
+   "seq": 5,
+   "ts": "2026-12-10T16:39:13.585+00:00",
+   "at_step": 8,
+   "from_status": "running",
+   "event": "run_completed",
+   "to_status": "completed",
+   "stop_reason": "completed",
+   "note": "完成检查通过：计划、交付物齐全"
+  }
+ ]
+}

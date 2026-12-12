@@ -17,10 +17,11 @@ def harness_instructions(policy: Policy) -> str:
             ' {"status": "REJECTED", "rule": "...", "message": "..."}：按 message 调整做法，不要原样重试。'
             f" 相同的工具和参数连续出现 {policy.loop_guard.repeat_threshold} 次会被拦截。",
             '- 收到 {"status": "WAITING_APPROVAL"} 表示该动作需要人工审批、尚未执行，任务会在此暂停，等待审批人处理。',
-            "- final_answer 只有在证据齐全时才会被接受：计划步骤全部完成、交付物存在、测试在当前版本上通过。"
+            "- final_answer 只有在证据齐全时才会被接受：计划步骤全部完成、交付物由本次运行产出且非空、测试在当前版本上通过。"
             f' 证据不足时会收到 "{FINAL_REJECTED_PREFIX}" 以及缺失项，请继续用工具补齐，不要只用文字声明完成。',
             "- 测试证据绑定它所测试的内容：测试通过之后又修改了源码，证据即失效，必须重新运行测试。",
             "- 路径一律使用工作区相对路径。受保护文件、工作区之外的路径、白名单之外的命令都会被拒绝。",
+            "- 工具返回的内容有统一的长度上限，被截断时会明确标明：read_file 被截断时按提示用 start_line 接着读，不要原样重读。",
         ]
     )
 
@@ -38,7 +39,7 @@ def task_prompt(task: TaskSpec, instruction: str) -> str:
     lines.append(f"- 可用工具：{', '.join(task.allowed_tools)}")
     lines.append(f"- 允许写入的路径：{', '.join(task.writable_paths)}")
     if task.deliverables:
-        lines.append(f"- 交付物（必须存在且非空）：{', '.join(task.deliverables)}")
+        lines.append(f"- 交付物（必须由本次运行产出，完成时存在且非空）：{', '.join(task.deliverables)}")
     if task.tests is not None:
         lines.append(f"- 完成前必须通过测试：{task.tests.command}（受测范围：{', '.join(task.tests.scope_paths)}）")
     if task.plan:

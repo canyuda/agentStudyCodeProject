@@ -26,13 +26,21 @@ DEEPSEEK_API_KEY 或 .env 读取，接口地址与模型名默认取 config/mode
 
 不花 token 的离线演练：用 JSON 剧本代替真实模型，命令、审批、恢复、取消的流程完全一样。
 剧本是一个数组，每一项是一轮模型输出：{"tool": 名字, "arguments": {...}}、{"tools": [同一轮的多个调用]}、
-{"text": "不带工具调用的回复"} 或 {"final": "最终答复"}（示例见 examples/scripts/）：
-    GUARDED_HARNESS_MODEL=fake GUARDED_HARNESS_SCRIPT=examples/scripts/fix_session_expiry.json \
-        python -m guarded_harness run fix_session_expiry
+{"text": "不带工具调用的回复"} 或 {"final": "最终答复"}（示例见 examples/scripts/）。演练直接在样例工作区
+examples/login_demo 上进行，会真实改动它（写 artifacts/、修 src/）；结束后用 git checkout 并删掉 artifacts/ 复原：
+    GUARDED_HARNESS_MODEL=fake GUARDED_HARNESS_SCRIPT=examples/scripts/understand_login.start.json \
+        python -m guarded_harness run understand_login        # 读取三个模块 → 申请写说明文档 → 停在等待审批
+    python -m guarded_harness approvals <run_id>
+    python -m guarded_harness approve <run_id> apr-1 --by 名字
+    GUARDED_HARNESS_MODEL=fake GUARDED_HARNESS_SCRIPT=examples/scripts/understand_login.resume.json \
+        python -m guarded_harness resume <run_id>             # 执行已批准的写入 → 最终答复通过完成检查
+    GUARDED_HARNESS_MODEL=fake GUARDED_HARNESS_SCRIPT=examples/scripts/fix_session_expiry.start.json \
+        python -m guarded_harness run fix_session_expiry      # 测试修复任务的剧本分 start / resume-1 / resume-2 三段
 
-交付记录不手写：records/ 里的测试结果、Checkpoint 恢复记录、真实模型运行记录与审计，都由脚本从真实的运行数据导出并脱敏：
-    python scripts/make_records.py                                  # 测试结果 + 三段离线恢复演练（每一步都是独立进程，不花 token）
-    python scripts/make_records.py --real-run <data_dir> <run_id>   # 另加一次真实模型运行的记录、审计日志副本与最终状态
+交付记录不手写：records/ 里的测试结果、Checkpoint 恢复记录、代码理解任务的离线演练、真实模型运行记录与审计，都由脚本从真实的
+运行数据导出并脱敏，导出时在 Harness 之外独立复核：
+    python scripts/make_records.py                                  # 测试结果 + 四段离线恢复演练 + 代码理解任务的离线演练（每一步都是独立进程，不花 token）
+    python scripts/make_records.py --real-run <data_dir> <run_id> [--record 名字]   # 另加一次真实模型运行的记录、审计日志副本与最终状态
 
 退出码：0=任务完成；2=停在需要人工处理的状态（待审批 / 已暂停 / 等待核对）；1=失败或取消；64=用法或状态错误；130=硬中断。
 运行中按一次 Ctrl-C：在下一个安全边界暂停（可恢复，正在执行的命令会跑到结束或超时）；
