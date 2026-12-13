@@ -20,3 +20,6 @@ gateway.db*
 # macOS
 .DS_Store
 .idea/
+
+# 临时会话文件（含 Windows 非法字符 : 的 :memory:.ses）
+*.ses

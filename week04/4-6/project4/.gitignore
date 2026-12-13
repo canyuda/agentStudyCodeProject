@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+workdir/
+checkpoints/
+artifacts/
+transcripts/
+.eval-runs/
+v2/data/
+.env
